@@ -10,7 +10,13 @@ import { TextField } from '@/components/form/TextField'
 import { Button } from '@/components/ui/button'
 import { formatDateLabel, todayString } from '@/domain/date'
 import { MealSaveError, type MealEntry } from '@/lib/mealApi'
-import { MEAL_STATUSES, getMealStatus, mealTypeLabel, type MealType } from '@/lib/mealTypes'
+import {
+  MEAL_MENU_MAX_LENGTH,
+  MEAL_STATUSES,
+  getMealStatus,
+  mealTypeLabel,
+  type MealType,
+} from '@/lib/mealTypes'
 import { NETWORK_ERROR_MESSAGES } from '@/lib/messages'
 import { mealCautionFoods, mealCautionMessage } from '@/lib/mealCaution'
 import { notifyMealSaved } from '@/lib/mealNotify'
@@ -63,6 +69,7 @@ export function MealForm({
       foods: initial?.foods ?? [],
       recipes: initial?.recipes ?? [],
       status: future ? 'planned' : initial ? getMealStatus(initial) : 'eaten',
+      menuName: initial?.menuName ?? '',
       memo: initial?.memo ?? '',
     },
   })
@@ -99,6 +106,8 @@ export function MealForm({
     if (reason === 'beforeBirth') setError('date', { message: MEAL_MESSAGES.beforeBirth })
     else if (reason === 'futureDate') setError('status', { message: MEAL_MESSAGES.futureEaten })
     else if (reason === 'memoLength') setError('memo', { message: '500자까지 입력할 수 있어요' })
+    else if (reason === 'menuLength')
+      setError('menuName', { message: `${MEAL_MENU_MAX_LENGTH}자까지 입력할 수 있어요` })
     else if (reason === 'selection' || reason === 'staleItem')
       setError('foods', { message: MEAL_MESSAGES[reason] })
     else setError('root', { message: MEAL_MESSAGES[reason] })
@@ -174,6 +183,13 @@ export function MealForm({
             setValue('recipes', items, { shouldDirty: true })
             clearErrors('foods')
           }}
+        />
+        <TextField
+          control={control}
+          name="menuName"
+          label="메뉴 직접 입력 (선택)"
+          placeholder="예: 외식 돈가스, 시판 소고기죽"
+          maxLength={MEAL_MENU_MAX_LENGTH}
         />
         <fieldset disabled={busy} className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-bold">식사 상태</legend>

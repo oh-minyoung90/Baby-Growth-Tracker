@@ -72,6 +72,14 @@ const milestones: Milestone[] = [
   { id: 'bh2', type: 'behavior', date: '2026-10-22', title: '혼자 서기', memo: null },
   { id: 'w2', type: 'word', date: '2026-10-21', title: '네', memo: null },
 ]
+const todayNap: SleepLog = {
+  id: 's3',
+  date: '2026-10-22',
+  bedAt: null,
+  wakeAt: null,
+  naps: [{ startAt: '2026-10-22T13:00', endAt: '2026-10-22T14:20' }],
+  memo: null,
+}
 const sleepLogs: SleepLog[] = [
   {
     id: 's2',
@@ -134,7 +142,7 @@ beforeEach(() => {
   vi.mocked(fetchMilestone).mockImplementation(
     async (id) => milestones.find((record) => record.id === id) ?? null,
   )
-  vi.mocked(fetchSleepLogs).mockResolvedValue(sleepLogs)
+  vi.mocked(fetchSleepLogs).mockResolvedValue([todayNap, ...sleepLogs])
   vi.mocked(fetchBodyMeasures).mockResolvedValue(measures)
 })
 afterEach(() => vi.useRealTimers())
@@ -213,15 +221,41 @@ describe('오늘의 기록 (FR-HOME-02, 06)', () => {
   })
 })
 
-describe('어젯밤 수면 (FR-HOME-03)', () => {
-  it('수면일이 어제인 기록의 총 수면을 보여 준다', async () => {
+describe('오늘의 수면 (FR-HOME-03)', () => {
+  it('오늘 아침에 끝난 밤잠과 오늘 낮잠만 합산해 각 기록으로 연결한다', async () => {
     await renderHome()
-    const sleep = card('어젯밤 수면')
-    expect(await within(sleep).findByText('11시간 50분')).toBeVisible()
-    expect(within(sleep).getByRole('link', { name: /총 11시간 50분/ })).toHaveAttribute(
+    const sleep = within(card('오늘의 수면'))
+    expect(await sleep.findByText('총 10시간 50분')).toBeVisible()
+    expect(sleep.getByRole('link', { name: '어젯밤 수면 수정, 9시간 30분' })).toHaveAttribute(
       'href',
       '/sleep/s2',
     )
+    expect(sleep.getByRole('link', { name: '오늘 낮잠 수정, 1시간 20분' })).toHaveAttribute(
+      'href',
+      '/sleep/s3',
+    )
+  })
+
+  it('오늘 깬 밤잠이 없으면 오늘 낮잠만 표시하고, 어제 낮잠은 합치지 않는다', async () => {
+    vi.mocked(fetchSleepLogs).mockResolvedValue([
+      todayNap,
+      { ...sleepLogs[0], wakeAt: '2026-10-21T23:00' },
+    ])
+    await renderHome()
+    const sleep = within(card('오늘의 수면'))
+    expect(await sleep.findByText('총 1시간 20분')).toBeVisible()
+    expect(sleep.getByText('밤잠 미기록')).toBeVisible()
+  })
+
+  it('밤잠만 있으면 낮잠 미기록을 표시하고 버튼은 오늘 날짜 입력으로 연결한다', async () => {
+    vi.mocked(fetchSleepLogs).mockResolvedValue(sleepLogs)
+    const { router } = await renderHome()
+    const sleep = within(card('오늘의 수면'))
+    expect(await sleep.findByText('총 9시간 30분')).toBeVisible()
+    expect(sleep.getByText('낮잠 미기록')).toBeVisible()
+    await userEvent.click(sleep.getByRole('link', { name: '오늘 낮잠 기록하기' }))
+    expect(router.state.location.search).toBe('?date=2026-10-22')
+    expect(await screen.findByLabelText('수면일')).toHaveValue('2026-10-22')
   })
 
   it('잠든·일어난 시간 중 하나만 있으면 총 수면과 밤잠은 계산 불가다 (R44)', async () => {
@@ -229,15 +263,15 @@ describe('어젯밤 수면 (FR-HOME-03)', () => {
       { ...sleepLogs[0], wakeAt: null, naps: [] },
     ] satisfies SleepLog[])
     await renderHome()
-    const sleep = card('어젯밤 수면')
-    expect(await within(sleep).findByText('계산 불가')).toBeVisible()
+    const sleep = card('오늘의 수면')
+    expect(await within(sleep).findByText('합계 계산 불가')).toBeVisible()
   })
 
   it('어젯밤 기록이 없으면 기록하기 버튼으로 수면일이 어제인 입력 화면을 연다', async () => {
     vi.mocked(fetchSleepLogs).mockResolvedValue(sleepLogs.slice(1))
     const { router } = await renderHome()
     await userEvent.click(
-      await within(card('어젯밤 수면')).findByRole('link', { name: '어젯밤 수면 기록하기' }),
+      await within(card('오늘의 수면')).findByRole('link', { name: '어젯밤 수면 기록하기' }),
     )
     expect(router.state.location.pathname).toBe('/sleep/new')
     expect(await screen.findByLabelText('수면일')).toHaveValue('2026-10-21')
@@ -270,7 +304,7 @@ describe('카드별 추가·수정 (FR-HOME-05)', () => {
     expect(screen.queryByRole('region', { name: '빠른 기록' })).not.toBeInTheDocument()
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(['오늘의 식단', '오늘의 기록', '어젯밤 수면', '준비 목록', '최근 측정'])
+    ).toEqual(['오늘의 식단', '오늘의 기록', '오늘의 수면', '준비 목록', '최근 측정'])
     expect(
       within(card('오늘의 기록')).getByRole('button', { name: '성장 기록 추가' }),
     ).toBeVisible()
@@ -314,7 +348,7 @@ describe('카드별 추가·수정 (FR-HOME-05)', () => {
   it('어젯밤 수면은 기존 기록을 수정하고 취소하면 홈으로 돌아온다', async () => {
     const { router } = await renderHome()
     await userEvent.click(
-      within(card('어젯밤 수면')).getByRole('link', { name: /^어젯밤 수면 수정/ }),
+      within(card('오늘의 수면')).getByRole('link', { name: /^어젯밤 수면 수정/ }),
     )
     expect(router.state.location.pathname).toBe('/sleep/s2')
     expect(await screen.findByLabelText('수면일')).toHaveValue('2026-10-21')
@@ -340,9 +374,9 @@ describe('불러오기 실패', () => {
     vi.mocked(fetchSleepLogs).mockRejectedValueOnce(new Error('offline'))
     await renderHome()
     const banner = await screen.findByRole('alert')
-    expect(within(card('어젯밤 수면')).getByText('불러오지 못했어요')).toBeVisible()
+    expect(within(card('오늘의 수면')).getByText('불러오지 못했어요')).toBeVisible()
     await userEvent.click(within(banner).getByRole('button', { name: '다시 시도' }))
-    expect(await within(card('어젯밤 수면')).findByText('11시간 50분')).toBeVisible()
+    expect(await within(card('오늘의 수면')).findByText('총 10시간 50분')).toBeVisible()
     expect(fetchSleepLogs).toHaveBeenCalledTimes(2)
     expect(fetchMilestones).toHaveBeenCalledTimes(1)
   })
@@ -355,6 +389,7 @@ describe('오늘의 식단·끼니 추가', () => {
     type,
     eaten: false,
     intake: null,
+    menuName: null,
     memo: null,
     foods: [{ id: null, name: '쌀죽' }],
     recipes: [],
@@ -451,6 +486,7 @@ describe('오늘의 식단·끼니 추가', () => {
         type: 'dinner',
         eaten: true,
         intake: null,
+        menuName: null,
         memo: null,
         foods: [{ id: null, name: '삭제된 음식' }],
         recipes: [],
@@ -461,6 +497,7 @@ describe('오늘의 식단·끼니 추가', () => {
         type: 'breakfast',
         eaten: false,
         intake: null,
+        menuName: null,
         memo: null,
         foods: [],
         recipes: [{ id: 'r1', name: '쌀죽' }],

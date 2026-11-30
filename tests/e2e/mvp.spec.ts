@@ -222,6 +222,38 @@ test('음식 추가·수정과 알러지 지정·해제 이력', async ({ page, 
   await expect.poll(async () => (await exported(data)).data.foods.length).toBe(0)
 })
 
+test('직접 입력한 메뉴의 저장·복사·백업 복원과 첫 음식 제외', async ({ page, data }) => {
+  const sheet = await meal(page, day())
+  await sheet.getByLabel('메뉴 직접 입력 (선택)', { exact: true }).fill('외식 돈가스')
+  await save(page)
+  await closed(page)
+  await expect(page.getByRole('button', { name: '아침 식단 수정: 외식 돈가스' })).toBeVisible()
+  await page.getByRole('button', { name: '아침 식단 복사', exact: true }).click()
+  await page.getByLabel('복사할 날짜').fill(day(1))
+  await page
+    .getByRole('dialog', { name: '식단 복사' })
+    .getByRole('button', { name: '복사', exact: true })
+    .click()
+  await closed(page)
+  const backup = await exported(data)
+  expect(backup.data.meal_entries).toHaveLength(2)
+  expect(backup.data.meal_entries.find((row) => row.date === day())).toMatchObject({
+    menu_name: '외식 돈가스',
+    eaten: true,
+  })
+  expect(backup.data.meal_entries.find((row) => row.date === day(1))).toMatchObject({
+    menu_name: '외식 돈가스',
+    eaten: false,
+  })
+  expect(backup.data.foods).toHaveLength(0)
+  expect(backup.data.recipes).toHaveLength(0)
+  await replace(data, backup)
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: '오늘의 식단' })).toContainText('외식 돈가스')
+  await page.goto('/growth/timeline?types=food')
+  await expect(page.getByText('아직 기록이 없어요', { exact: true })).toBeVisible()
+})
+
 test('식단 계획·먹음·첫 음식 타임라인, 복사·이동·충돌·해제', async ({ page, data }, info) => {
   const id = await food(data)
   const sheet = await meal(page, day())

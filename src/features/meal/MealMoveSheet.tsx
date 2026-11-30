@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { format, addDays } from 'date-fns'
 import { formatDateLabel, todayString, parseDate } from '@/domain/date'
 import { MealSaveError, type MealEntry, type MealMoveTarget } from '@/lib/mealApi'
-import { getMealStatus, MEAL_TYPES, mealTypeLabel } from '@/lib/mealTypes'
+import { getMealStatus, MEAL_TYPES, mealItemNames, mealTypeLabel } from '@/lib/mealTypes'
 import { recordDate } from '@/lib/validation'
 import { mealCautionMessage } from '@/lib/mealCaution'
 import { MealCautionNotice } from './MealCautionNotice'
@@ -92,12 +92,12 @@ export function MealMoveSheet({
         <p className="text-sm text-muted-foreground">
           {formatDateLabel(entry.date)} · {mealTypeLabel(entry.type)}
           <br />
-          {[...entry.foods, ...entry.recipes].map((item) => item.name).join(', ')}
+          {mealItemNames(entry)}
         </p>
         {mode === 'copy' && (
           <>
             <p className="rounded-button bg-soft p-3 text-sm text-soft-text">
-              음식·레시피·메모를 새 식단으로 복사하고 상태는 예정으로 저장해요.
+              음식·레시피·직접 입력한 메뉴와 메모를 새 식단으로 복사하고 상태는 예정으로 저장해요.
             </p>
             <MealCautionNotice foods={cautionFoods} />
             {!warningsReady &&

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import type { Page } from '@playwright/test'
 import { fixtureChild, prepareFixturePage } from './fixture.ts'
 
-const sections = ['오늘의 식단', '오늘의 기록', '어젯밤 수면', '준비 목록', '최근 측정']
+const sections = ['오늘의 식단', '오늘의 기록', '오늘의 수면', '준비 목록', '최근 측정']
 
 /** 가명 데이터: 긴 음식 이름·발달 기록이 있어도 세로 카드와 버튼이 넘치지 않아야 한다. */
 export async function prepareHomePage(page: Page, empty = false, partialMeals = false) {
@@ -65,6 +65,14 @@ export async function prepareHomePage(page: Page, empty = false, partialMeals = 
       ? []
       : [
           {
+            id: 'nap-fixture',
+            date: '2026-11-18',
+            bed_time: null,
+            wake_time: null,
+            naps: [{ start: '2026-11-18T13:00', end: '2026-11-18T14:20' }],
+            memo: null,
+          },
+          {
             id: 'sleep-fixture',
             date: '2026-11-17',
             bed_time: '2026-11-17T21:30',
@@ -109,7 +117,7 @@ export async function prepareHomePage(page: Page, empty = false, partialMeals = 
   })
   await page.getByRole('heading', { name: /^가명아기/ }).waitFor()
   if (empty) await page.getByRole('button', { name: '오늘 성장 기록하기', exact: true }).waitFor()
-  else await page.getByText('10시간 30분', { exact: true }).waitFor()
+  else await page.getByText('총 10시간 50분', { exact: true }).waitFor()
   await page
     .getByRole('region', { name: '준비 목록', exact: true })
     .getByRole('link', {
@@ -161,13 +169,13 @@ export async function assertHomeLayout(page: Page, empty = false) {
           errors.push('카드 제목·동작 버튼 겹침')
       }
       if (!empty) {
-        for (const card of cards.slice(2)) {
+        for (const card of cards.slice(3)) {
           const link = card.querySelector('a')!
           const style = getComputedStyle(link)
           if (style.fontSize !== '14px' || style.fontWeight !== '400')
             errors.push('홈 요약 값의 크기·굵기 불일치')
         }
-        if (!cards[2].querySelector('a')?.textContent?.startsWith('총'))
+        if (!cards[2].querySelector('h2')?.parentElement?.textContent?.includes('총 10시간 50분'))
           errors.push('수면 총 라벨 누락')
       }
       const nav = [...document.querySelectorAll<HTMLElement>('nav[aria-label="주 메뉴"]')].find(
@@ -280,6 +288,12 @@ export async function exerciseHomeLayout(page: Page, empty = false, partialMeals
     await page.getByLabel('수면일', { exact: true }).waitFor()
     assert.equal(await page.getByLabel('수면일', { exact: true }).inputValue(), '2026-11-17')
     assert.equal(new URL(page.url()).pathname, '/sleep/sleep-fixture')
+    await page.getByRole('button', { name: '취소', exact: true }).click()
+    await page.waitForURL('http://127.0.0.1:4180/')
+    await page.getByRole('link', { name: /^오늘 낮잠 수정/ }).click()
+    await page.getByLabel('수면일', { exact: true }).waitFor()
+    assert.equal(await page.getByLabel('수면일', { exact: true }).inputValue(), '2026-11-18')
+    assert.equal(new URL(page.url()).pathname, '/sleep/nap-fixture')
     await page.getByRole('button', { name: '취소', exact: true }).click()
     await page.waitForURL('http://127.0.0.1:4180/')
     await page.getByRole('link', { name: /^키·몸무게 기록 추가/ }).click()

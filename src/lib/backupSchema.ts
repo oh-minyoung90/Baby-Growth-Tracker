@@ -197,6 +197,7 @@ export const backupSchema = z
               id: uuid,
               intake: z.enum(['good', 'normal', 'refuse']).nullable(),
               meal_type: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
+              menu_name: text(80).nullable().optional(),
               memo: z.string().max(500).nullable(),
               updated_at: time,
             })

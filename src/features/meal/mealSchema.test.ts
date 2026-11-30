@@ -12,11 +12,17 @@ const values = {
   foods: [{ id: 'f1', name: '쌀' }],
   recipes: [],
   status: 'eaten' as const,
+  menuName: '',
   memo: '',
 }
 describe('식단 입력 검증 (FR-MEAL-05~07)', () => {
-  it('음식·레시피 합계 1개 이상이 필요하고 레시피만 있어도 저장된다', () => {
+  it('음식, 레시피, 직접 입력 메뉴 중 하나만 있어도 저장된다', () => {
     expect(mealSchema().safeParse({ ...values, foods: [] }).success).toBe(false)
+    expect(mealSchema().parse({ ...values, foods: [], menuName: ' 외식 돈가스 ' })).toMatchObject({
+      menuName: '외식 돈가스',
+      foods: [],
+      recipes: [],
+    })
     expect(
       mealSchema().safeParse({ ...values, foods: [], recipes: [{ id: 'r1', name: '채소죽' }] })
         .success,

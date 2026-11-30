@@ -77,6 +77,7 @@ const makeEntry = (values: Partial<MealEntry> = {}): MealEntry => ({
   type: 'lunch',
   eaten: true,
   intake: 'good',
+  menuName: null,
   memo: '원래 메모',
   foods: [{ id: 'f1', name: '쌀' }],
   recipes: [],
@@ -177,7 +178,9 @@ describe('식단 입력·검증·화면 이동 (T-43)', () => {
   it('선택 없이 저장할 수 없고 여러 음식을 골라 저장하면 목록에 바로 반영한다', async () => {
     await openNew()
     await userEvent.click(saveButton())
-    expect(await screen.findByText('음식이나 레시피를 하나 이상 선택해 주세요')).toBeInTheDocument()
+    expect(
+      await screen.findByText('음식·레시피를 선택하거나 메뉴를 입력해 주세요'),
+    ).toBeInTheDocument()
     expect(saveMealEntry).not.toHaveBeenCalled()
     await selectFood()
     await selectFood('보리')
@@ -191,6 +194,7 @@ describe('식단 입력·검증·화면 이동 (T-43)', () => {
         type: 'lunch',
         eaten: true,
         intake: 'good',
+        menuName: null,
         memo: '반 공기',
         foods: [
           { id: 'f1', name: '쌀' },

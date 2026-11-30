@@ -57,6 +57,7 @@ beforeEach(() => {
       type: 'lunch',
       eaten: true,
       intake: 'good',
+      menuName: null,
       memo: '원래 메모',
       foods: [{ id: 'f1', name: '쌀' }],
       recipes: [],
