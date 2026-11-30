@@ -11,6 +11,7 @@ import {
   MEAL_STATUSES,
   MEAL_TYPES,
   getMealStatus,
+  mealItemNames,
   mealStatusFields,
   type MealStatus,
   type MealType,
@@ -240,7 +241,7 @@ function MealCell({
   onDrop: DragEventHandler<HTMLDivElement>
   dropActive: boolean
 }) {
-  const names = entry ? [...entry.foods, ...entry.recipes].map((item) => item.name).join(', ') : ''
+  const names = entry ? mealItemNames(entry) : ''
   const status = entry && !future ? getMealStatus(entry) : 'planned'
   const content = entry ? (
     <>

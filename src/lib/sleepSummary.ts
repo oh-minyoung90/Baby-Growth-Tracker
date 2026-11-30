@@ -19,3 +19,27 @@ export function summarizeSleepLog(log: SleepLog): SleepResult | null {
     return null
   }
 }
+
+/** 홈은 오늘 아침에 끝난 밤잠과 오늘 낮잠만 합산한다 (FR-HOME-03). */
+export function summarizeTodaySleep(
+  lastNight: SleepLog | undefined,
+  todayLog: SleepLog | undefined,
+  today: string,
+) {
+  const night = lastNight ? summarizeSleepLog(lastNight) : null
+  const nightMinutes =
+    lastNight?.wakeAt?.slice(0, 10) === today ? (night?.nightMinutes ?? null) : null
+  const nightIncomplete = Boolean(
+    lastNight &&
+    (lastNight.wakeAt?.slice(0, 10) === today || (!lastNight.wakeAt && lastNight.bedAt)) &&
+    nightMinutes === null,
+  )
+  const napMinutes = todayLog?.naps.length
+    ? (summarizeSleepLog(todayLog)?.napMinutes ?? null)
+    : null
+  const totalMinutes =
+    nightIncomplete || (nightMinutes === null && napMinutes === null)
+      ? null
+      : (nightMinutes ?? 0) + (napMinutes ?? 0)
+  return { nightMinutes, nightIncomplete, napMinutes, totalMinutes }
+}

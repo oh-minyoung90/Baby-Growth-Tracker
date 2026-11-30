@@ -22,6 +22,7 @@ export interface MealEntry {
   type: MealType
   eaten: boolean
   intake: MealIntake | null
+  menuName: string | null
   memo: string | null
   foods: MealItem[]
   recipes: MealItem[]
@@ -37,6 +38,7 @@ export type MealSaveErrorReason =
   | 'beforeBirth'
   | 'futureDate'
   | 'memoLength'
+  | 'menuLength'
   | 'selection'
   | 'staleItem'
   | 'notFound'
@@ -53,7 +55,7 @@ const selectMeals = () =>
   supabase
     .from('meal_entries')
     .select(
-      'id, date, meal_type, eaten, intake, memo, meal_entry_foods(food_id, food_name, position), meal_entry_recipes(recipe_id, recipe_name, position)',
+      'id, date, meal_type, eaten, intake, memo, menu_name, meal_entry_foods(food_id, food_name, position), meal_entry_recipes(recipe_id, recipe_name, position)',
     )
 type MealRow = QueryData<ReturnType<typeof selectMeals>>[number]
 function toMeal(row: MealRow): MealEntry {
@@ -64,6 +66,7 @@ function toMeal(row: MealRow): MealEntry {
     type: row.meal_type,
     eaten: row.eaten,
     intake: isMealIntake(row.intake) ? row.intake : null,
+    menuName: row.menu_name ?? null,
     memo: row.memo,
     foods: [...row.meal_entry_foods]
       .sort((a, b) => a.position - b.position)
@@ -97,12 +100,14 @@ function toSaveError(error: PostgrestError): MealSaveError {
   if (error.code === '22023') return new MealSaveError('selection')
   if (error.code === '23514' && error.message.includes('meal_entries_memo_length'))
     return new MealSaveError('memoLength')
+  if (error.code === '23514' && error.message.includes('meal_entries_menu_name_length'))
+    return new MealSaveError('menuLength')
   return new MealSaveError('network')
 }
 
 /** 칸 저장과 상태 재계산은 T-40 RPC 한 번으로 처리한다. 빈 메모·ID도 명시적으로 보낸다. */
 export async function saveMealEntry(input: MealInput, id?: string): Promise<MealSaveResult> {
-  const { data, error } = await supabase.rpc('save_meal_entry', {
+  const { data, error } = await supabase.rpc('save_meal_entry_with_menu', {
     id,
     date: input.date,
     meal_type: input.type,
@@ -111,6 +116,7 @@ export async function saveMealEntry(input: MealInput, id?: string): Promise<Meal
     recipes: input.recipes.map((item) => ({ recipe_id: item.id, recipe_name: item.name })),
     intake: input.intake ?? undefined,
     memo: input.memo ?? undefined,
+    menu_name: input.menuName ?? undefined,
   })
   if (error) throw toSaveError(error)
   return parseMealResult(data)

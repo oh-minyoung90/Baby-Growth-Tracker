@@ -1,3 +1,5 @@
+import type { MealEntry } from './mealApi'
+
 export const MEAL_TYPES = [
   { value: 'breakfast', label: '아침' },
   { value: 'lunch', label: '점심' },
@@ -56,4 +58,16 @@ export function mealStatusFields(status: MealStatus): {
     case 'refused':
       return { eaten: false, intake: 'refuse' }
   }
+}
+
+export const MEAL_MENU_MAX_LENGTH = 80
+
+export function mealItemNames(entry: MealEntry) {
+  return [
+    ...entry.foods.map(({ name }) => name),
+    ...entry.recipes.map(({ name }) => name),
+    entry.menuName,
+  ]
+    .filter(Boolean)
+    .join(', ')
 }

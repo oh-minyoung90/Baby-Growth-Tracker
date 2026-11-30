@@ -31,6 +31,7 @@ const entry = (values: Partial<MealEntry> = {}): MealEntry => ({
   type: 'lunch',
   eaten: true,
   intake: 'good',
+  menuName: null,
   memo: '테스트 메모',
   foods: [{ id: 'f1', name: '쌀미음' }],
   recipes: [],

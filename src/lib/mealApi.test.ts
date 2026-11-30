@@ -48,6 +48,7 @@ const input: MealInput = {
   type: 'lunch',
   eaten: false,
   intake: null,
+  menuName: null,
   memo: null,
   foods: [
     { id: 'f1', name: '쌀' },
@@ -98,17 +99,18 @@ describe('식단 API (T-42·T-43)', () => {
     })
   })
   it('저장·수정은 RPC를 쓰고 null ID·이름·먹음·선택 해제를 보존한다', async () => {
-    expect(await saveMealEntry(input, 'm1')).toEqual({
+    expect(await saveMealEntry({ ...input, menuName: '외식 돈가스' }, 'm1')).toEqual({
       id: 'm1',
       firstTriedFoods: [{ id: 'f1', name: '쌀' }],
     })
-    expect(mock.rpc).toHaveBeenCalledWith('save_meal_entry', {
+    expect(mock.rpc).toHaveBeenCalledWith('save_meal_entry_with_menu', {
       id: 'm1',
       date: '2026-11-11',
       meal_type: 'lunch',
       eaten: false,
       intake: undefined,
       memo: undefined,
+      menu_name: '외식 돈가스',
       foods: [
         { food_id: 'f1', food_name: '쌀' },
         { food_id: null, food_name: '삭제된 음식' },

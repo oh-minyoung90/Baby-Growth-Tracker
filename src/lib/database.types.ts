@@ -214,6 +214,7 @@ export type Database = {
           id: string
           intake: string | null
           meal_type: string
+          menu_name: string | null
           memo: string | null
           owner_id: string
           updated_at: string
@@ -225,6 +226,7 @@ export type Database = {
           id?: string
           intake?: string | null
           meal_type: string
+          menu_name?: string | null
           memo?: string | null
           owner_id?: string
           updated_at?: string
@@ -236,6 +238,7 @@ export type Database = {
           id?: string
           intake?: string | null
           meal_type?: string
+          menu_name?: string | null
           memo?: string | null
           owner_id?: string
           updated_at?: string
@@ -759,6 +762,20 @@ export type Database = {
           id?: string
           intake?: string
           meal_type?: string
+          memo?: string
+          recipes?: Json
+        }
+        Returns: Json
+      }
+      save_meal_entry_with_menu: {
+        Args: {
+          date?: string
+          eaten?: boolean
+          foods?: Json
+          id?: string
+          intake?: string
+          meal_type?: string
+          menu_name?: string
           memo?: string
           recipes?: Json
         }

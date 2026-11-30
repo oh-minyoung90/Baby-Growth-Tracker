@@ -13,19 +13,19 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { ageLabel } from '@/domain/age'
 import { formatDateLabel, todayString, yesterdayString } from '@/domain/date'
-import { formatTotalSleep } from '@/domain/sleep'
+import { formatDuration } from '@/domain/sleep'
 import type { BodyMeasure } from '@/lib/bodyApi'
 import { formatMeasureValue } from '@/lib/bodyFormat'
 import { NETWORK_ERROR_MESSAGES } from '@/lib/messages'
 import type { Milestone } from '@/lib/milestoneApi'
 import { MILESTONE_TYPES } from '@/lib/milestoneTypes'
 import type { SleepLog } from '@/lib/sleepApi'
-import { summarizeSleepLog } from '@/lib/sleepSummary'
+import { summarizeTodaySleep } from '@/lib/sleepSummary'
 import { useBodyMeasures } from '@/lib/useBodyMeasures'
 import { useChild } from '@/lib/useChild'
 import { useMilestones } from '@/lib/useMilestones'
 import { useMealDay } from '@/lib/useMeals'
-import { MEAL_TYPES, getMealStatus } from '@/lib/mealTypes'
+import { MEAL_TYPES, getMealStatus, mealItemNames } from '@/lib/mealTypes'
 import type { MealEntry } from '@/lib/mealApi'
 import { useSleepLogs } from '@/lib/useSleepLogs'
 import { ShoppingCard } from './ShoppingCard'
@@ -48,7 +48,7 @@ const HEADER_ACTION_CLASS =
   'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-button px-2 text-sm font-bold text-soft-text outline-none hover:bg-soft-hover focus-visible:bg-soft-hover focus-visible:ring-3 focus-visible:ring-ring/40'
 
 /**
- * 홈 (SCR-03): 식단 → 오늘 기록 → 어젯밤 수면 → 준비 목록 → 최근 측정.
+ * 홈 (SCR-03): 식단 → 오늘 기록 → 오늘의 수면 → 준비 목록 → 최근 측정.
  * 모바일·PC 모두 한 열로 배치한다 (docs/디자인.md 5.1).
  */
 export function HomePage() {
@@ -108,7 +108,7 @@ export function HomePage() {
       <MealCard query={meals} today={today} />
       <TodayCard query={milestones} today={today} />
       <div>
-        <SleepCard query={sleepLogs} yesterday={yesterdayString()} />
+        <SleepCard query={sleepLogs} today={today} yesterday={yesterdayString()} />
         <ShoppingCard />
         <MeasureCard query={measures} />
       </div>
@@ -212,32 +212,88 @@ function TodayCard({ query, today }: { query: UseQueryResult<Milestone[]>; today
 const SUMMARY_LINK_CLASS =
   'inline-flex min-h-11 min-w-11 flex-wrap items-center justify-end gap-x-1 text-right text-sm font-normal text-foreground hover:underline focus-visible:underline'
 
-function SleepCard({ query, yesterday }: { query: UseQueryResult<SleepLog[]>; yesterday: string }) {
-  const log = query.isSuccess && query.data.find((item) => item.date === yesterday)
-  const total = log ? formatTotalSleep(summarizeSleepLog(log)?.totalMinutes ?? null) : null
+function SleepCard({
+  query,
+  today,
+  yesterday,
+}: {
+  query: UseQueryResult<SleepLog[]>
+  today: string
+  yesterday: string
+}) {
+  const lastNight = query.data?.find((log) => log.date === yesterday)
+  const todayLog = query.data?.find((log) => log.date === today)
+  const { nightMinutes, nightIncomplete, napMinutes, totalMinutes } = summarizeTodaySleep(
+    lastNight,
+    todayLog,
+    today,
+  )
+  const total =
+    totalMinutes === null
+      ? nightIncomplete
+        ? '합계 계산 불가'
+        : null
+      : `총 ${formatDuration(totalMinutes)}`
   return (
     <Card
-      title="어젯밤 수면"
+      title="오늘의 수면"
       icon="sleep"
       summary
       action={
-        log && (
-          <Link
-            to={`/sleep/${log.id}`}
-            className={SUMMARY_LINK_CLASS}
-            aria-label={`어젯밤 수면 수정, 총 ${total}`}
-          >
-            총 <span>{total}</span>
-          </Link>
-        )
+        query.isSuccess && total ? (
+          <span className="text-right text-sm font-normal">{total}</span>
+        ) : undefined
       }
     >
-      {!log && (
-        <QueryContent query={query}>
-          {() => <CardAction to="/sleep/new">어젯밤 수면 기록하기</CardAction>}
-        </QueryContent>
-      )}
+      <QueryContent query={query}>
+        {() => (
+          <div className="flex flex-wrap gap-x-4">
+            <SleepSummaryLink
+              label="밤잠"
+              date={yesterday}
+              log={lastNight}
+              value={
+                nightIncomplete
+                  ? '계산 불가'
+                  : nightMinutes === null
+                    ? '미기록'
+                    : formatDuration(nightMinutes)
+              }
+            />
+            <SleepSummaryLink
+              label="낮잠"
+              date={today}
+              log={todayLog}
+              value={napMinutes === null ? '미기록' : formatDuration(napMinutes)}
+            />
+          </div>
+        )}
+      </QueryContent>
     </Card>
+  )
+}
+
+function SleepSummaryLink({
+  label,
+  date,
+  log,
+  value,
+}: {
+  label: '밤잠' | '낮잠'
+  date: string
+  log: SleepLog | undefined
+  value: string
+}) {
+  const missing = value === '미기록'
+  return (
+    <Link
+      to={log ? `/sleep/${log.id}` : `/sleep/new?date=${date}`}
+      aria-label={`${label === '밤잠' ? '어젯밤 수면' : '오늘 낮잠'} ${missing ? '기록하기' : `수정, ${value}`}`}
+      className="inline-flex min-h-11 items-center gap-1 rounded-input text-[13px] text-muted-foreground hover:underline focus-visible:underline"
+    >
+      {label} {value}
+      <ChevronRight className="size-3.5" aria-hidden />
+    </Link>
   )
 }
 
@@ -420,9 +476,7 @@ function MealCard({ query, today }: { query: UseQueryResult<MealEntry[]>; today:
                           className="flex min-h-12 min-w-0 items-center gap-2.5 px-3 py-2 text-sm outline-none hover:bg-cream-hover focus-visible:bg-cream-hover"
                         >
                           <span className="shrink-0 text-[15px] font-bold">{label}</span>
-                          <span className="min-w-0 flex-1 break-words">
-                            {[...entry.foods, ...entry.recipes].map((item) => item.name).join(', ')}
-                          </span>
+                          <span className="min-w-0 flex-1 break-words">{mealItemNames(entry)}</span>
                           <MealStatusBadge status={getMealStatus(entry)} />
                         </Link>
                       </li>,
