@@ -1,5 +1,5 @@
 import { test } from '@playwright/test'
-import { exerciseSleepLayout } from './sleepLayout.ts'
+import { exerciseSleepDefaultsLayout, exerciseSleepLayout } from './sleepLayout.ts'
 
 for (const width of [320, 375, 393, 430, 768, 1440]) {
   test.describe(`${width}px`, () => {
@@ -16,3 +16,11 @@ for (const width of [320, 375, 393, 430, 768, 1440]) {
     }
   })
 }
+
+test.describe('320px 기본 시간', () => {
+  test.use({ viewport: { width: 320, height: 852 }, isMobile: true, hasTouch: true })
+
+  test('기본 시간을 저장하고 태그 크기 버튼으로 불러올 수 있다', async ({ page }) => {
+    await exerciseSleepDefaultsLayout(page)
+  })
+})

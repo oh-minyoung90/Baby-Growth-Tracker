@@ -21,6 +21,7 @@ import { TaskFormPage } from '@/features/preparation/TaskFormPage'
 import { ShoppingPage } from '@/features/shopping/ShoppingPage'
 import { ShoppingFormPage } from '@/features/shopping/ShoppingFormPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { SleepDefaultsPage } from '@/features/sleep/SleepDefaultsPage'
 import { SleepFormPage } from '@/features/sleep/SleepFormPage'
 import { SleepPage } from '@/features/sleep/SleepPage'
 import { TimelinePage } from '@/features/timeline/TimelinePage'
@@ -147,6 +148,11 @@ export const routes: RouteObject[] = [
                   },
                   { path: 'settings', element: <SettingsPage /> },
                   { path: 'settings/child', element: <ChildEditPage /> },
+                  {
+                    path: 'settings/sleep-defaults',
+                    element: <SleepDefaultsPage />,
+                    handle: { hideBottomNav: true } satisfies AppRouteHandle,
+                  },
                 ],
               },
             ],

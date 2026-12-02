@@ -72,3 +72,32 @@ export async function exerciseSleepLayout(page: Page) {
   await page.getByRole('button', { name: '낮잠 1 삭제', exact: true }).click()
   await assertSleepLayout(page)
 }
+
+export async function exerciseSleepDefaultsLayout(page: Page) {
+  await prepareFixturePage(page, '/settings/sleep-defaults', {
+    '/rest/v1/children': fixtureChild,
+    '/rest/v1/sleep_logs': [],
+  })
+  await page.getByLabel('잠든 시간', { exact: true }).fill('22:30')
+  await page.getByLabel('일어난 시간', { exact: true }).fill('08:00')
+  await page.getByLabel('시작 시간', { exact: true }).fill('13:00')
+  await page.getByLabel('종료 시간', { exact: true }).fill('14:30')
+  await page.evaluate(() => document.fonts.ready)
+  await assertSleepLayout(page)
+  await page.getByRole('button', { name: '기본 시간 저장', exact: true }).click()
+  await page.getByText('저장했어요', { exact: true }).waitFor()
+
+  await page.goto('/sleep/new?date=2026-11-15')
+  for (const label of ['밤잠', '낮잠']) {
+    const button = page.getByRole('button', { name: `${label} 기본시간 설정` })
+    await button.waitFor()
+    const buttonBox = await button.boundingBox()
+    const badgeBox = await button.getByText('기본시간 설정', { exact: true }).boundingBox()
+    assert.ok(buttonBox && buttonBox.height >= 44 && buttonBox.width >= 44, '터치 영역 부족')
+    assert.equal(badgeBox?.height, 24, '태그 높이와 다름')
+    await button.click()
+  }
+  await page.getByRole('region', { name: '총 수면 시간' }).getByText('총 11시간').waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  await assertSleepLayout(page)
+}

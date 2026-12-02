@@ -58,7 +58,8 @@ export function SleepFormPage() {
   return (
     <SleepEditor
       // 다른 기록을 열면 처음부터 다시 그린다
-      key={id ?? 'new'}
+      key={`${child.id}:${id ?? 'new'}`}
+      childId={child.id}
       opened={opened}
       initialDate={
         opened?.date ??
@@ -78,12 +79,14 @@ export function SleepFormPage() {
  * 입력할 기록이 바뀌면 폼을 새로 그려(key) 그 기록의 값으로 채운다. 같은 기록이면 입력값을 그대로 둔다
  */
 function SleepEditor({
+  childId,
   opened,
   initialDate,
   logs,
   birthDate,
   onDone,
 }: {
+  childId: string
   /** 수정하려고 연 기록 (/sleep/:id) */
   opened: SleepLog | undefined
   initialDate: string
@@ -108,6 +111,7 @@ function SleepEditor({
     <FormPage title={target ? TITLE.edit : TITLE.new} onBack={onDone}>
       <SleepForm
         key={target?.id ?? 'new'}
+        childId={childId}
         initial={target}
         date={date}
         onDateChange={setDate}
