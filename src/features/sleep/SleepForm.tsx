@@ -17,6 +17,7 @@ import { invalidProps } from '@/components/form/invalidProps'
 import { TextField } from '@/components/form/TextField'
 import { TimeInput } from '@/components/form/TimeInput'
 import { FormActions } from '@/components/FormPage'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { formatDateTimeLabel, todayString } from '@/domain/date'
@@ -30,6 +31,7 @@ import { NETWORK_ERROR_MESSAGES } from '@/lib/messages'
 import { notifySaved } from '@/lib/notify'
 import { SleepSaveError, type SleepLog, type SleepLogInput } from '@/lib/sleepApi'
 import { useDeleteSleepLog, useSaveSleepLog } from '@/lib/useSleepLogs'
+import { getSleepDefaults } from './sleepDefaults'
 import {
   MEMO_MAX,
   calculateSleepValues,
@@ -47,6 +49,7 @@ type FormControl = Control<SleepFormValues, unknown, SleepLogInput>
  * 수면일은 화면(SleepFormPage)이 함께 들고 있다가, 그 수면일의 기록이 바뀌면 이 폼을 새로 그린다 (FR-SLEEP-08)
  */
 export function SleepForm({
+  childId,
   initial,
   date,
   onDateChange,
@@ -54,6 +57,7 @@ export function SleepForm({
   birthDate,
   onDone,
 }: {
+  childId: string
   /** 수정할 기록. 없으면 새 기록 */
   initial?: SleepLog
   /** 수면일 'YYYY-MM-DD' */
@@ -68,12 +72,16 @@ export function SleepForm({
   const save = useSaveSleepLog()
   const remove = useDeleteSleepLog()
   const [failed, setFailed] = useState<'save' | 'delete' | null>(null)
+  const [defaults] = useState(() => getSleepDefaults(childId))
 
   const {
     control,
+    getValues,
     handleSubmit,
     setError,
-    formState: { isSubmitting },
+    setValue,
+    trigger,
+    formState: { isSubmitted, isSubmitting },
   } = useForm<SleepFormValues, unknown, SleepLogInput>({
     resolver: zodResolver(sleepSchema(birthDate)),
     defaultValues: initial ? toSleepFormValues(initial, date) : emptySleepValues(date),
@@ -90,6 +98,26 @@ export function SleepForm({
     wakeTime,
     naps: watchedNaps,
   })
+
+  function applyNightDefaults() {
+    setValue('bedTime', defaults.bedTime, { shouldDirty: true })
+    setValue('wakeTime', defaults.wakeTime, { shouldDirty: true })
+    if (isSubmitted) void trigger()
+  }
+
+  function applyNapDefaults() {
+    const nap = { start: defaults.napStart, end: defaults.napEnd }
+    const entries = getValues('naps')
+    if (entries.some(({ start, end }) => start === nap.start && end === nap.end)) return
+
+    const emptyIndex = entries.findIndex(({ start, end }) => !start && !end)
+    if (emptyIndex === -1) {
+      naps.append(nap, { shouldFocus: false })
+    } else {
+      setValue(`naps.${emptyIndex}`, nap, { shouldDirty: true })
+      if (isSubmitted) void trigger()
+    }
+  }
 
   const onSubmit = handleSubmit(async (input) => {
     setFailed(null)
@@ -143,10 +171,13 @@ export function SleepForm({
         aria-labelledby="sl-night-title"
         className="flex flex-col gap-3 rounded-card border bg-surface p-4"
       >
-        <h2 id="sl-night-title" className="flex items-center gap-2 text-base font-bold">
-          <Moon className="size-4.5 text-soft-text" aria-hidden />
-          밤잠
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="sl-night-title" className="flex items-center gap-2 text-base font-bold">
+            <Moon className="size-4.5 text-soft-text" aria-hidden />
+            밤잠
+          </h2>
+          {defaults.bedTime && <ApplySleepDefaults label="밤잠" onClick={applyNightDefaults} />}
+        </div>
         <NightFields control={control} bedAt={result?.bedAt} wakeAt={result?.wakeAt} />
       </section>
 
@@ -154,11 +185,14 @@ export function SleepForm({
         aria-labelledby="sl-naps-title"
         className="flex flex-col gap-3 rounded-card border bg-surface p-4"
       >
-        <h2 id="sl-naps-title" className="flex items-center gap-2 text-base font-bold">
-          <Sun className="size-4.5 text-soft-text" aria-hidden />
-          낮잠
-          <span className="text-[13px] font-normal text-muted-foreground">(수면일 당일)</span>
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="sl-naps-title" className="flex items-center gap-1.5 text-base font-bold sm:gap-2">
+            <Sun className="size-4.5 shrink-0 text-soft-text" aria-hidden />
+            <span className="shrink-0">낮잠</span>
+            <span className="text-[13px] font-normal text-muted-foreground">(수면일 당일)</span>
+          </h2>
+          {defaults.napStart && <ApplySleepDefaults label="낮잠" onClick={applyNapDefaults} />}
+        </div>
         {naps.fields.map((nap, index) => (
           <NapRow
             key={nap.id}
@@ -202,6 +236,22 @@ export function SleepForm({
         <DeleteRecordButton onConfirm={() => void onDelete()} pending={remove.isPending} />
       )}
     </form>
+  )
+}
+
+function ApplySleepDefaults({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className="-my-1.5 h-11 rounded-full border-0 px-0 hover:bg-transparent"
+      aria-label={`${label} 기본시간 설정`}
+      onClick={onClick}
+    >
+      <Badge variant="soft" className="group-hover/button:bg-soft-hover">
+        기본시간 설정
+      </Badge>
+    </Button>
   )
 }
 
