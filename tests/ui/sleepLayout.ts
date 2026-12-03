@@ -13,12 +13,15 @@ export async function prepareSleepPage(page: Page) {
 }
 
 /** 페이지 너비뿐 아니라 카드 안 입력칸의 겹침·글자 잘림도 검사한다. */
-export async function assertSleepLayout(page: Page) {
-  const errors = await page.evaluate(() => {
+export async function assertSleepLayout(page: Page, inSheet = false) {
+  const errors = await page.evaluate((inSheet) => {
     const errors: string[] = []
     const viewport = document.documentElement.clientWidth
     if (document.documentElement.scrollWidth > viewport + 1) errors.push('페이지 가로 넘침')
-    const inputs = [...document.querySelectorAll<HTMLInputElement>('input[type="time"]')]
+    const selector = inSheet
+      ? '[data-slot="sheet-content"] input[type="time"]'
+      : 'input[type="time"]'
+    const inputs = [...document.querySelectorAll<HTMLInputElement>(selector)]
     if (inputs.length < 2) errors.push('밤잠 입력칸 누락')
     const boxes = inputs.map((input) => input.getBoundingClientRect())
     for (let i = 0; i < inputs.length; i++) {
@@ -43,7 +46,7 @@ export async function assertSleepLayout(page: Page) {
       }
     }
     return errors
-  })
+  }, inSheet)
   assert.deepEqual(errors, [])
 }
 
@@ -88,16 +91,29 @@ export async function exerciseSleepDefaultsLayout(page: Page) {
   await page.getByText('저장했어요', { exact: true }).waitFor()
 
   await page.goto('/sleep/new?date=2026-11-15')
+  const memo = page.getByLabel('메모', { exact: true })
+  await memo.fill('작성 중인 메모')
+  await page.getByRole('button', { name: '기본 시간 설정', exact: true }).click()
+  const settings = page.getByRole('dialog', { name: '수면 기본 시간 설정', exact: true })
+  const wake = settings.getByLabel('일어난 시간', { exact: true })
+  assert.equal(await wake.inputValue(), '08:00')
+  await wake.fill('07:30')
+  await assertSleepLayout(page, true)
+  await settings.getByRole('button', { name: '기본 시간 저장', exact: true }).click()
+  await settings.waitFor({ state: 'hidden' })
+  assert.equal(await memo.inputValue(), '작성 중인 메모')
+  assert.equal(await page.getByLabel('일어난 시간', { exact: true }).inputValue(), '')
+
   for (const label of ['밤잠', '낮잠']) {
-    const button = page.getByRole('button', { name: `${label} 기본시간 설정` })
+    const button = page.getByRole('button', { name: `${label} 기본시간 적용` })
     await button.waitFor()
     const buttonBox = await button.boundingBox()
-    const badgeBox = await button.getByText('기본시간 설정', { exact: true }).boundingBox()
+    const badgeBox = await button.getByText('기본시간 적용', { exact: true }).boundingBox()
     assert.ok(buttonBox && buttonBox.height >= 44 && buttonBox.width >= 44, '터치 영역 부족')
     assert.equal(badgeBox?.height, 24, '태그 높이와 다름')
     await button.click()
   }
-  await page.getByRole('region', { name: '총 수면 시간' }).getByText('총 11시간').waitFor()
+  await page.getByRole('region', { name: '총 수면 시간' }).getByText('총 10시간 30분').waitFor()
   await page.evaluate(() => document.fonts.ready)
   await assertSleepLayout(page)
 }
