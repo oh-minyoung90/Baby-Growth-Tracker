@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Moon, Plus, Sun, X } from 'lucide-react'
+import { toast } from 'sonner'
 import {
   useController,
   useFieldArray,
@@ -31,7 +32,8 @@ import { NETWORK_ERROR_MESSAGES } from '@/lib/messages'
 import { notifySaved } from '@/lib/notify'
 import { SleepSaveError, type SleepLog, type SleepLogInput } from '@/lib/sleepApi'
 import { useDeleteSleepLog, useSaveSleepLog } from '@/lib/useSleepLogs'
-import { getSleepDefaults } from './sleepDefaults'
+import { SleepDefaultsSettings } from './SleepDefaultsSettings'
+import { getSleepDefaults, type SleepDefaults } from './sleepDefaults'
 import {
   MEMO_MAX,
   calculateSleepValues,
@@ -72,7 +74,6 @@ export function SleepForm({
   const save = useSaveSleepLog()
   const remove = useDeleteSleepLog()
   const [failed, setFailed] = useState<'save' | 'delete' | null>(null)
-  const [defaults] = useState(() => getSleepDefaults(childId))
 
   const {
     control,
@@ -99,14 +100,14 @@ export function SleepForm({
     naps: watchedNaps,
   })
 
-  function applyNightDefaults() {
-    setValue('bedTime', defaults.bedTime, { shouldDirty: true })
-    setValue('wakeTime', defaults.wakeTime, { shouldDirty: true })
+  function applyNightDefaults({ bedTime, wakeTime }: SleepDefaults) {
+    setValue('bedTime', bedTime, { shouldDirty: true })
+    setValue('wakeTime', wakeTime, { shouldDirty: true })
     if (isSubmitted) void trigger()
   }
 
-  function applyNapDefaults() {
-    const nap = { start: defaults.napStart, end: defaults.napEnd }
+  function applyNapDefaults({ napStart, napEnd }: SleepDefaults) {
+    const nap = { start: napStart, end: napEnd }
     const entries = getValues('naps')
     if (entries.some(({ start, end }) => start === nap.start && end === nap.end)) return
 
@@ -161,6 +162,7 @@ export function SleepForm({
       )}
 
       <SleepDateField
+        childId={childId}
         control={control}
         birthDate={birthDate}
         hint={dateHint}
@@ -176,7 +178,7 @@ export function SleepForm({
             <Moon className="size-4.5 text-soft-text" aria-hidden />
             밤잠
           </h2>
-          {defaults.bedTime && <ApplySleepDefaults label="밤잠" onClick={applyNightDefaults} />}
+          <ApplySleepDefaults childId={childId} kind="night" onApply={applyNightDefaults} />
         </div>
         <NightFields control={control} bedAt={result?.bedAt} wakeAt={result?.wakeAt} />
       </section>
@@ -191,7 +193,7 @@ export function SleepForm({
             <span className="shrink-0">낮잠</span>
             <span className="text-[13px] font-normal text-muted-foreground">(수면일 당일)</span>
           </h2>
-          {defaults.napStart && <ApplySleepDefaults label="낮잠" onClick={applyNapDefaults} />}
+          <ApplySleepDefaults childId={childId} kind="nap" onApply={applyNapDefaults} />
         </div>
         {naps.fields.map((nap, index) => (
           <NapRow
@@ -239,17 +241,40 @@ export function SleepForm({
   )
 }
 
-function ApplySleepDefaults({ label, onClick }: { label: string; onClick: () => void }) {
+function ApplySleepDefaults({
+  childId,
+  kind,
+  onApply,
+}: {
+  childId: string
+  kind: 'night' | 'nap'
+  onApply: (values: SleepDefaults) => void
+}) {
+  const label = kind === 'night' ? '밤잠' : '낮잠'
+
+  function apply() {
+    const defaults = getSleepDefaults(childId)
+    const start = kind === 'night' ? defaults.bedTime : defaults.napStart
+    if (!start) {
+      toast(`위의 ‘기본 시간 설정’에서 ${label} 시간을 먼저 저장해 주세요`, {
+        id: 'sleep-defaults-unset',
+        duration: 4000,
+      })
+      return
+    }
+    onApply(defaults)
+  }
+
   return (
     <Button
       type="button"
       variant="ghost"
       className="-my-1.5 h-11 rounded-full border-0 px-0 hover:bg-transparent"
-      aria-label={`${label} 기본시간 설정`}
-      onClick={onClick}
+      aria-label={`${label} 기본시간 적용`}
+      onClick={apply}
     >
       <Badge variant="soft" className="group-hover/button:bg-soft-hover">
-        기본시간 설정
+        기본시간 적용
       </Badge>
     </Button>
   )
@@ -257,11 +282,13 @@ function ApplySleepDefaults({ label, onClick }: { label: string; onClick: () => 
 
 /** 수면일 (FR-SLEEP-01). 바꾸면 화면에 알려 그 수면일의 기록을 찾게 한다 (FR-SLEEP-08) */
 function SleepDateField({
+  childId,
   control,
   birthDate,
   hint,
   onDateChange,
 }: {
+  childId: string
   control: FormControl
   birthDate: string
   hint: string
@@ -275,7 +302,12 @@ function SleepDateField({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <Field id="sl-date" label="수면일" error={error}>
+      <Field
+        id="sl-date"
+        label="수면일"
+        error={error}
+        aside={<SleepDefaultsSettings childId={childId} />}
+      >
         <DateInput
           {...field}
           id="sl-date"

@@ -92,7 +92,7 @@ function summary() {
 describe('수면 기본 시간', () => {
   it('밤잠만 저장하고 수면 기록에서 요청할 때 불러와 수정할 수 있다', async () => {
     const { router } = renderApp('/settings', auth)
-    await userEvent.click(await screen.findByRole('link', { name: '수면 기본 시간' }))
+    await userEvent.click(await screen.findByRole('link', { name: '수면 기본 시간 설정' }))
     change('잠든 시간', '22:30')
     change('일어난 시간', '08:00')
     expect(screen.getByText('일어난 시간은 다음 날이에요')).toBeInTheDocument()
@@ -100,15 +100,21 @@ describe('수면 기본 시간', () => {
     await screen.findByText('저장했어요')
 
     await act(() => router.navigate('/sleep/new'))
-    const applyNight = await screen.findByRole('button', { name: '밤잠 기본시간 설정' })
+    const applyNight = await screen.findByRole('button', { name: '밤잠 기본시간 적용' })
     expect(screen.getByLabelText('잠든 시간')).toHaveValue('')
     expect(screen.getByLabelText('일어난 시간')).toHaveValue('')
-    expect(screen.queryByRole('button', { name: '낮잠 기본시간 설정' })).not.toBeInTheDocument()
     await userEvent.click(applyNight)
     expect(screen.getByLabelText('잠든 시간')).toHaveValue('22:30')
     expect(screen.getByLabelText('일어난 시간')).toHaveValue('08:00')
     expect(summary()).toHaveTextContent('총 9시간 30분')
     expect(createSleepLog).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '낮잠 기본시간 적용' }))
+    expect(
+      await screen.findByText('위의 ‘기본 시간 설정’에서 낮잠 시간을 먼저 저장해 주세요'),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('일어난 시간')).toHaveValue('08:00')
+    expect(screen.queryByLabelText('낮잠 1 시작')).not.toBeInTheDocument()
     change('일어난 시간', '07:30')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() =>
@@ -139,8 +145,7 @@ describe('수면 기본 시간', () => {
     await screen.findByText('저장했어요')
 
     await act(() => router.navigate('/sleep/new'))
-    const applyNap = await screen.findByRole('button', { name: '낮잠 기본시간 설정' })
-    expect(screen.queryByRole('button', { name: '밤잠 기본시간 설정' })).not.toBeInTheDocument()
+    const applyNap = await screen.findByRole('button', { name: '낮잠 기본시간 적용' })
     const addNap = screen.getByRole('button', { name: '낮잠 추가' })
     await userEvent.click(addNap)
     change('낮잠 1 시작', '10:00')
@@ -169,8 +174,41 @@ describe('수면 기본 시간', () => {
 
     await act(() => router.navigate('/sleep/new'))
     await screen.findByLabelText('수면일')
-    expect(screen.queryByRole('button', { name: /기본시간 설정/ })).not.toBeInTheDocument()
+    change('잠든 시간', '23:00')
+    await userEvent.click(screen.getByRole('button', { name: '밤잠 기본시간 적용' }))
+    expect(
+      await screen.findByText('위의 ‘기본 시간 설정’에서 밤잠 시간을 먼저 저장해 주세요'),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('잠든 시간')).toHaveValue('23:00')
+    expect(createSleepLog).not.toHaveBeenCalled()
   })
+
+  it.each(['/sleep/new', '/sleep/s2'])(
+    '%s에서 기본 시간만 저장하고 기록 입력은 유지한다',
+    async (path) => {
+      const { router } = await openFrom(path)
+      change('잠든 시간', '23:00')
+      change('메모', '작성 중인 메모')
+      const openSettings = screen.getByRole('button', { name: '기본 시간 설정' })
+      await userEvent.click(openSettings)
+      const settings = within(screen.getByRole('dialog', { name: '수면 기본 시간 설정' }))
+      fireEvent.change(settings.getByLabelText('잠든 시간'), { target: { value: '22:30' } })
+      fireEvent.change(settings.getByLabelText('일어난 시간'), { target: { value: '08:00' } })
+      await userEvent.click(settings.getByRole('button', { name: '기본 시간 저장' }))
+
+      await waitFor(() => expect(openSettings).toHaveFocus())
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(path)
+      expect(screen.getByLabelText('잠든 시간')).toHaveValue('23:00')
+      expect(screen.getByLabelText('메모')).toHaveValue('작성 중인 메모')
+      expect(createSleepLog).not.toHaveBeenCalled()
+      expect(updateSleepLog).not.toHaveBeenCalled()
+
+      await userEvent.click(screen.getByRole('button', { name: '밤잠 기본시간 적용' }))
+      expect(screen.getByLabelText('잠든 시간')).toHaveValue('22:30')
+      expect(screen.getByLabelText('일어난 시간')).toHaveValue('08:00')
+    },
+  )
 })
 
 describe('새 기록 (FR-SLEEP-01~05)', () => {

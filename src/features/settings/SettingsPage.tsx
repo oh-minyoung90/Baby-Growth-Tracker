@@ -25,7 +25,7 @@ export function SettingsPage() {
           className="flex min-h-14 items-center gap-3 rounded-card border bg-surface px-4 font-bold outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40"
         >
           <Moon className="size-5 text-soft-text" aria-hidden />
-          <span className="flex-1">수면 기본 시간</span>
+          <span className="flex-1">수면 기본 시간 설정</span>
           <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
         </Link>
         <BackupSection onBusyChange={setBusy} />
