@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Session } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -79,6 +79,39 @@ describe('레시피 목록·상세·편집', () => {
     expect(screen.getByRole('heading', { name: '쌀죽' })).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: '레시피 이름 검색' }), '없는 이름')
     expect(screen.getByText('조건에 맞는 레시피가 없어요')).toBeInTheDocument()
+  })
+  it('한글 조합 중에는 주소를 바꾸지 않고, 완성된 검색어를 상세 화면에서 돌아올 때 복원한다', async () => {
+    const carrotRecipe = { ...recipes[1], id: 'r3', name: '당근죽' }
+    vi.mocked(fetchRecipes).mockResolvedValue([...recipes, carrotRecipe])
+    vi.mocked(fetchRecipe).mockResolvedValueOnce(carrotRecipe)
+    const { router } = renderApp('/meals/recipes?ingredients=f1', auth)
+    await screen.findByRole('heading', { name: '당근죽' })
+    const input = screen.getByRole('textbox', { name: '레시피 이름 검색' })
+    input.focus()
+
+    fireEvent.compositionStart(input)
+    for (const value of ['ㄷ', '다', '당', '당ㄱ', '당그', '당근']) {
+      fireEvent.input(input, {
+        target: { value },
+        inputType: 'insertCompositionText',
+        isComposing: true,
+      })
+      expect(input).toHaveValue(value)
+      expect(new URLSearchParams(router.state.location.search).has('q')).toBe(false)
+    }
+    expect(screen.getByRole('heading', { name: '쌀죽' })).toBeInTheDocument()
+
+    fireEvent.compositionEnd(input, { data: '당근' })
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: '쌀죽' })).not.toBeInTheDocument(),
+    )
+    expect(new URLSearchParams(router.state.location.search).get('q')).toBe('당근')
+    expect(new URLSearchParams(router.state.location.search).get('ingredients')).toBe('f1')
+
+    await userEvent.click(screen.getByRole('link', { name: /당근죽/ }))
+    await screen.findByRole('heading', { name: '조리 순서' })
+    await userEvent.click(screen.getByRole('button', { name: '레시피 목록으로' }))
+    expect(await screen.findByRole('textbox', { name: '레시피 이름 검색' })).toHaveValue('당근')
   })
   it('빈 목록에서 등록 화면을 열고 하단 탭을 숨긴다', async () => {
     vi.mocked(fetchRecipes).mockResolvedValue([])

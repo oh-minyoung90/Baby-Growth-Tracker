@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CookingPot, TriangleAlert } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AddRecordButton } from '@/components/AddRecordButton'
@@ -19,6 +19,10 @@ export function RecipesPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
+  const [searchDraft, setSearchDraft] = useState<string | null>(null)
+  const composingSearch = useRef(false)
+  // 주소 갱신이 늦어지는 동안 이전 검색어가 입력 중인 글자를 덮지 않게 한다.
+  if (searchDraft === search) setSearchDraft(null)
   const foodIds = [...new Set((params.get('ingredients') ?? '').split(',').filter(Boolean))]
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params)
@@ -27,6 +31,11 @@ export function RecipesPage() {
     setParams(next, { replace: true })
   }
   const setSearch = (value: string) => setParam('q', value)
+  const finishSearch = (value: string) => {
+    composingSearch.current = false
+    setSearchDraft(value)
+    setSearch(value)
+  }
   const setFoodIds = (ids: string[] | ((ids: string[]) => string[])) =>
     setParam('ingredients', (typeof ids === 'function' ? ids(foodIds) : ids).join(','))
   const [ingredientSearch, setIngredientSearch] = useState('')
@@ -38,8 +47,26 @@ export function RecipesPage() {
         <Input
           aria-label="레시피 이름 검색"
           placeholder="레시피 이름 검색"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={searchDraft ?? search}
+          onCompositionStart={() => {
+            composingSearch.current = true
+          }}
+          onChange={(event) => {
+            const value = event.currentTarget.value
+            setSearchDraft(value)
+            if (!composingSearch.current && !(event.nativeEvent as InputEvent).isComposing) {
+              setSearch(value)
+            }
+          }}
+          onCompositionEnd={(event) => finishSearch(event.currentTarget.value)}
+          onBlur={(event) => {
+            if (searchDraft !== null) finishSearch(event.currentTarget.value)
+            else composingSearch.current = false
+          }}
           className="min-w-40 flex-1"
         />
         <Button
