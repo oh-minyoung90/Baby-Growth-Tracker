@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { Check, Plus, Search, TriangleAlert, X } from 'lucide-react'
 import { ChoiceChips } from '@/components/ChoiceChips'
 import { ErrorBanner } from '@/components/ErrorBanner'
+import { ClearableInput } from '@/components/form/ClearableInput'
 import { FieldError } from '@/components/form/Field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { toContentKey } from '@/domain/text'
 import { FoodSaveError, type Food } from '@/lib/foodApi'
 import { FOOD_GROUPS, foodGroupLabel, type FoodGroup } from '@/lib/foodTypes'
@@ -37,11 +37,14 @@ export function MealFoodPicker({
   const matching = all.filter((food) => toContentKey(food.name).includes(key))
   const exact = all.some((food) => toContentKey(food.name) === key)
   const busy = disabled || saveFood.isPending
+  const changeQuery = (value: string) => {
+    setQuery(value)
+    setFailed(null)
+  }
   const select = (food: Food) => {
     if (!selected.some((item) => item.id === food.id))
       onChange([...selected, { id: food.id, name: food.name }])
-    setQuery('')
-    setFailed(null)
+    changeQuery('')
   }
   const create = async () => {
     if (!group || !newName) {
@@ -120,22 +123,21 @@ export function MealFoodPicker({
         <>
           <div className="relative">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 left-3.5 z-10 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
             />
-            <Input
+            <ClearableInput
               type="search"
               aria-label="식단에 넣을 음식 검색"
+              clearLabel="음식 검색어 지우기"
+              onClear={() => changeQuery('')}
               aria-invalid={!!error}
               aria-describedby={error ? 'meal-foods-error' : undefined}
               placeholder="음식 이름 검색"
               maxLength={20}
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setFailed(null)
-              }}
-              className="pl-10 focus-visible:pl-[39px] aria-invalid:pl-[39px]"
+              onChange={(event) => changeQuery(event.target.value)}
+              inputClassName="pl-10 focus-visible:pl-[39px] aria-invalid:pl-[39px]"
             />
           </div>
           {foods.isPending ? (

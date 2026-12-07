@@ -80,6 +80,25 @@ describe('레시피 목록·상세·편집', () => {
     await user.type(screen.getByRole('textbox', { name: '레시피 이름 검색' }), '없는 이름')
     expect(screen.getByText('조건에 맞는 레시피가 없어요')).toBeInTheDocument()
   })
+
+  it('레시피 검색어만 지우고 재료 필터와 입력 초점을 유지한다', async () => {
+    const user = userEvent.setup()
+    const { router } = renderApp('/meals/recipes?q=달걀&ingredients=f1', auth)
+    await screen.findByRole('heading', { name: '달걀죽' })
+    expect(screen.queryByRole('heading', { name: '쌀죽' })).not.toBeInTheDocument()
+    const input = screen.getByRole('textbox', { name: '레시피 이름 검색' })
+    await user.click(input)
+    const clear = screen.getByRole('button', { name: '레시피 검색어 지우기' })
+    await user.click(clear)
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('')
+    expect(clear).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '쌀죽' })).toBeInTheDocument()
+    expect(new URLSearchParams(router.state.location.search).get('ingredients')).toBe('f1')
+    expect(new URLSearchParams(router.state.location.search).has('q')).toBe(false)
+    expect(screen.getByRole('button', { name: '쌀' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('한글 조합 중에는 주소를 바꾸지 않고, 완성된 검색어를 상세 화면에서 돌아올 때 복원한다', async () => {
     const carrotRecipe = { ...recipes[1], id: 'r3', name: '당근죽' }
     vi.mocked(fetchRecipes).mockResolvedValue([...recipes, carrotRecipe])

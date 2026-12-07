@@ -43,6 +43,26 @@ describe('TextField', () => {
     expect(screen.getByText('6 / 30')).toBeInTheDocument()
   })
 
+  it('키보드로 입력칸을 지우면 초점이 돌아오고 다른 입력은 유지된다', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(<TestForm onSubmit={onSubmit} defaultValues={{ title: '첫 걸음', memo: '기록 메모' }} />)
+    const input = screen.getByLabelText('내용')
+    await user.click(input)
+    await user.tab()
+    const clear = screen.getByRole('button', { name: '내용 지우기' })
+    expect(clear).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(input).toHaveValue('')
+    expect(input).toHaveFocus()
+    expect(clear).not.toBeInTheDocument()
+    expect(screen.getByText('0 / 30')).toBeInTheDocument()
+    expect(screen.getByLabelText('메모')).toHaveValue('기록 메모')
+    expect(onSubmit).not.toHaveBeenCalled()
+    await user.keyboard('새 제목')
+    expect(input).toHaveValue('새 제목')
+  })
+
   it('제한에 도달하면 더 입력되지 않는다', async () => {
     render(<TestForm onSubmit={vi.fn()} />)
     const input = screen.getByLabelText('내용')

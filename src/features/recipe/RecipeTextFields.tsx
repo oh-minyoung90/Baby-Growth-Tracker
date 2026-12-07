@@ -2,10 +2,10 @@ import { useState } from 'react'
 import type { Control } from 'react-hook-form'
 import { useController } from 'react-hook-form'
 import { TriangleAlert } from 'lucide-react'
+import { ClearableInput } from '@/components/form/ClearableInput'
 import { Field } from '@/components/form/Field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { Food } from '@/lib/foodApi'
 import type { RecipeFormOutput, RecipeFormValues } from './recipeSchema'
@@ -139,9 +139,11 @@ function IngredientLink({
       </div>
       {open && (
         <div className="flex min-w-0 flex-col gap-2">
-          <Input
+          <ClearableInput
             aria-label={`재료 ${index + 1} 음식 검색`}
             placeholder="음식 이름 검색"
+            clearLabel={`재료 ${index + 1} 검색어 지우기`}
+            onClear={() => setQuery('')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />

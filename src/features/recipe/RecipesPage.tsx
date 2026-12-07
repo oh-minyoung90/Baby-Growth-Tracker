@@ -5,9 +5,9 @@ import { AddRecordButton } from '@/components/AddRecordButton'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorBanner } from '@/components/ErrorBanner'
 import { ListLoading } from '@/components/ListLoading'
+import { ClearableInput } from '@/components/form/ClearableInput'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useFoods } from '@/lib/useFoods'
 import { useRecipes } from '@/lib/useRecipes'
 import { RecipePhoto } from './RecipePhoto'
@@ -44,9 +44,11 @@ export function RecipesPage() {
   return (
     <div className="flex min-w-0 flex-col gap-4 pb-20 md:pb-0">
       <div className="flex flex-wrap items-center gap-3">
-        <Input
+        <ClearableInput
           aria-label="레시피 이름 검색"
           placeholder="레시피 이름 검색"
+          clearLabel="레시피 검색어 지우기"
+          onClear={() => finishSearch('')}
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="none"
@@ -86,9 +88,11 @@ export function RecipesPage() {
           <p className="text-sm text-muted-foreground">
             선택한 재료가 모두 들어간 레시피를 보여줘요
           </p>
-          <Input
+          <ClearableInput
             aria-label="필터 재료 검색"
             placeholder="음식 이름 검색"
+            clearLabel="재료 검색어 지우기"
+            onClear={() => setIngredientSearch('')}
             value={ingredientSearch}
             onChange={(e) => setIngredientSearch(e.target.value)}
           />
