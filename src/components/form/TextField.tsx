@@ -1,6 +1,6 @@
 import { useController, type Control, type FieldPath, type FieldValues } from 'react-hook-form'
-import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { ClearableInput } from './ClearableInput'
 import { Field } from './Field'
 import { invalidProps } from './invalidProps'
 
@@ -55,7 +55,16 @@ export function TextField<T extends FieldValues, TOut = T>({
         </span>
       }
     >
-      {multiline ? <Textarea ref={ref} {...props} /> : <Input ref={ref} {...props} />}
+      {multiline ? (
+        <Textarea ref={ref} {...props} />
+      ) : (
+        <ClearableInput
+          ref={ref}
+          {...props}
+          clearLabel={`${label} 지우기`}
+          onClear={() => field.onChange('')}
+        />
+      )}
     </Field>
   )
 }

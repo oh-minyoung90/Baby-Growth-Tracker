@@ -5,7 +5,7 @@ import { ChoiceChips } from '@/components/ChoiceChips'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorBanner } from '@/components/ErrorBanner'
 import { ListLoading } from '@/components/ListLoading'
-import { Input } from '@/components/ui/input'
+import { ClearableInput } from '@/components/form/ClearableInput'
 import type { Food } from '@/lib/foodApi'
 import { FOOD_GROUPS, FOOD_STATUSES, type FoodStatus } from '@/lib/foodTypes'
 import { NETWORK_ERROR_MESSAGES } from '@/lib/messages'
@@ -242,16 +242,18 @@ function SearchInput({ value, onChange }: { value: string; onChange: (value: str
   return (
     <div className="relative min-w-0 flex-1">
       <Search
-        className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute top-1/2 left-3.5 z-10 size-5 -translate-y-1/2 text-muted-foreground"
         aria-hidden
       />
-      <Input
+      <ClearableInput
         type="search"
         aria-label="음식 이름 검색"
         placeholder="음식 이름 검색"
+        clearLabel="음식 검색어 지우기"
+        onClear={() => onChange('')}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="pl-11 focus-visible:pl-[43px]"
+        inputClassName="pl-11 focus-visible:pl-[43px]"
       />
     </div>
   )

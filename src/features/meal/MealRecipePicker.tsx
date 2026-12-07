@@ -2,8 +2,8 @@ import { useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { ErrorBanner } from '@/components/ErrorBanner'
 import { ListLoading } from '@/components/ListLoading'
+import { ClearableInput } from '@/components/form/ClearableInput'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { toContentKey } from '@/domain/text'
 import type { MealItem } from '@/lib/mealApi'
 import { SelectedMealItems } from './MealFoodPicker'
@@ -39,10 +39,13 @@ export function MealRecipePicker({
     (item) => item.id !== null && toContentKey(item.name).includes(key),
   )
   const canCreate = key && !matching.some((item) => toContentKey(item.name) === key)
+  const changeQuery = (value: string) => {
+    setQuery(value)
+    setCreateFailed(false)
+  }
   const select = (item: MealItem) => {
     onChange([...selected, item])
-    setQuery('')
-    setCreateFailed(false)
+    changeQuery('')
   }
   const create = async () => {
     if (!canCreate || disabled) return
@@ -67,16 +70,15 @@ export function MealRecipePicker({
         onChange={onChange}
         disabled={disabled}
       />
-      <Input
+      <ClearableInput
         type="search"
         aria-label="식단에 넣을 레시피 검색"
         placeholder="레시피 검색 또는 이름 입력"
+        clearLabel="레시피 검색어 지우기"
+        onClear={() => changeQuery('')}
         maxLength={30}
         value={query}
-        onChange={(event) => {
-          setQuery(event.target.value)
-          setCreateFailed(false)
-        }}
+        onChange={(event) => changeQuery(event.target.value)}
       />
       {loading ? (
         <ListLoading rows={1} />
