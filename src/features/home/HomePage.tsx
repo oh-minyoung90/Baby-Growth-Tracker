@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { LucideIcon } from 'lucide-react'
-import { ChevronRight, Camera, Plus, Sprout } from 'lucide-react'
+import { ChevronRight, Camera, Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import { ChildAvatar } from '@/components/ChildAvatar'
 import { ErrorBanner } from '@/components/ErrorBanner'
@@ -68,8 +68,8 @@ export function HomePage() {
       toolbar={
         <div className="mb-3 flex h-[52px] items-center justify-between md:hidden">
           <div className="flex items-center gap-[7px]">
-            <Sprout className="size-5.5 text-primary" aria-hidden />
-            <span className="text-[17px] font-bold tracking-[-0.045em]">MyBabyLog</span>
+            <span className="brand-mark size-5.5 text-primary" aria-hidden />
+            <span className="brand-wordmark text-[17px]">MyBabyLog</span>
           </div>
           <MobileSettingsLink />
         </div>

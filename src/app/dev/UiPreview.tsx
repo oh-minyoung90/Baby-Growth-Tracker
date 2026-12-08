@@ -87,7 +87,10 @@ export default function UiPreview() {
   return (
     <main className="mx-auto flex max-w-240 flex-col gap-6 px-5 py-8">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight">MyBabyLog</h1>
+        <h1 className="flex items-center gap-2 text-2xl">
+          <span className="brand-mark size-6 text-primary" aria-hidden />
+          <span className="brand-wordmark">MyBabyLog</span>
+        </h1>
         <p className="text-sm text-muted-foreground">공통 컴포넌트 확인 화면 (개발 서버 전용)</p>
       </header>
 
