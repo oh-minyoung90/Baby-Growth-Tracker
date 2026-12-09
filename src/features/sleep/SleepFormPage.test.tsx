@@ -13,6 +13,7 @@ import {
   type SleepLog,
 } from '@/lib/sleepApi'
 import { renderApp } from '@/test/renderApp'
+import { saveSleepDefaults } from './sleepDefaults'
 
 // 수면 입력·수정 (T-26, SCR-08, FR-SLEEP-01~08). 테스트 데이터는 가명이다.
 
@@ -90,6 +91,48 @@ function summary() {
 }
 
 describe('수면 기본 시간', () => {
+  it.each([
+    { path: '/sleep/new', id: 'new', date: '2026-10-21', wakeDate: '2026-10-22' },
+    { path: '/sleep/s1', id: 's1', date: '2026-10-18', wakeDate: '2026-10-19' },
+  ])(
+    '$path 기본 밤잠과 낮잠을 저장하고 조회 응답 전에도 다시 열 수 있다',
+    async ({ path, id, date, wakeDate }) => {
+      saveSleepDefaults('c1', {
+        bedTime: '22:30',
+        wakeTime: '08:00',
+        napStart: '13:00',
+        napEnd: '14:30',
+      })
+      const { router } = await openFrom(path)
+      let respond!: (records: SleepLog[]) => void
+      vi.mocked(fetchSleepLogs).mockReturnValue(
+        new Promise((resolve) => {
+          respond = resolve
+        }),
+      )
+      await userEvent.click(screen.getByRole('button', { name: '밤잠 기본시간 적용' }))
+      await userEvent.click(screen.getByRole('button', { name: '낮잠 기본시간 적용' }))
+      expect(summary()).toHaveTextContent('총 11시간')
+      await userEvent.click(screen.getByRole('button', { name: '저장' }))
+      await waitFor(() => expect(router.state.location.pathname).toBe('/sleep'))
+
+      const saved =
+        id === 'new'
+          ? vi.mocked(createSleepLog).mock.calls[0][0]
+          : vi.mocked(updateSleepLog).mock.calls[0][1]
+      expect(saved).toMatchObject({
+        date,
+        bedAt: `${date}T22:30`,
+        wakeAt: `${wakeDate}T08:00`,
+        naps: [{ startAt: `${date}T13:00`, endAt: `${date}T14:30` }],
+      })
+      await act(() => router.navigate(`/sleep/${id}`))
+      expect(screen.getByLabelText('낮잠 1 시작')).toHaveValue('13:00')
+      expect(screen.getByLabelText('낮잠 1 끝')).toHaveValue('14:30')
+      await act(() => respond([{ id, ...saved }, ...logs.filter((log) => log.id !== id)]))
+    },
+  )
+
   it('밤잠만 저장하고 수면 기록에서 요청할 때 불러와 수정할 수 있다', async () => {
     const { router } = renderApp('/settings', auth)
     await userEvent.click(await screen.findByRole('link', { name: '수면 기본 시간 설정' }))
@@ -217,6 +260,7 @@ describe('새 기록 (FR-SLEEP-01~05)', () => {
     expect(heading()).toBe('수면 기록')
     expect(screen.getByLabelText('수면일')).toHaveValue('2026-10-21')
     expect(screen.getByText('밤잠에 든 날이에요. 기본값은 어제예요')).toBeInTheDocument()
+    expect(screen.getByText('2026. 10. 21. (수) 낮잠으로 기록돼요')).toBeVisible()
 
     change('잠든 시간', '21:30')
     change('일어난 시간', '07:10')
