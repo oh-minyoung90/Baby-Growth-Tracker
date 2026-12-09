@@ -4,6 +4,7 @@ import {
   deleteSleepLog,
   fetchSleepLogs,
   updateSleepLog,
+  type SleepLog,
   type SleepLogInput,
 } from './sleepApi'
 
@@ -24,7 +25,18 @@ export function useSaveSleepLog() {
   return useMutation({
     mutationFn: ({ id, input }: { id?: string; input: SleepLogInput }) =>
       id ? updateSleepLog(id, input) : createSleepLog(input),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: SLEEP_LOGS_QUERY_KEY }),
+    onSuccess: (saved) => {
+      // 다시 조회하는 중에도 목록과 수정 화면이 방금 저장한 값으로 열린다.
+      queryClient.setQueryData<SleepLog[]>(
+        SLEEP_LOGS_QUERY_KEY,
+        (logs) =>
+          logs &&
+          [saved, ...logs.filter((log) => log.id !== saved.id)].sort((a, b) =>
+            b.date.localeCompare(a.date),
+          ),
+      )
+      void queryClient.invalidateQueries({ queryKey: SLEEP_LOGS_QUERY_KEY })
+    },
   })
 }
 

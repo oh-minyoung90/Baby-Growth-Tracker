@@ -21,7 +21,7 @@ import { FormActions } from '@/components/FormPage'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { formatDateTimeLabel, todayString } from '@/domain/date'
+import { formatDateLabel, formatDateTimeLabel, isValidDateString, todayString } from '@/domain/date'
 import {
   formatDuration,
   formatNightSleep,
@@ -188,13 +188,17 @@ export function SleepForm({
         className="flex flex-col gap-3 rounded-card border bg-surface p-4"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 id="sl-naps-title" className="flex items-center gap-1.5 text-base font-bold sm:gap-2">
-            <Sun className="size-4.5 shrink-0 text-soft-text" aria-hidden />
-            <span className="shrink-0">낮잠</span>
-            <span className="text-[13px] font-normal text-muted-foreground">(수면일 당일)</span>
+          <h2 id="sl-naps-title" className="flex items-center gap-2 text-base font-bold">
+            <Sun className="size-4.5 text-soft-text" aria-hidden />
+            낮잠
           </h2>
           <ApplySleepDefaults childId={childId} kind="nap" onApply={applyNapDefaults} />
         </div>
+        {isValidDateString(watchedDate) && (
+          <p className="text-[13px] text-muted-foreground">
+            {formatDateLabel(watchedDate)} 낮잠으로 기록돼요
+          </p>
+        )}
         {naps.fields.map((nap, index) => (
           <NapRow
             key={nap.id}
