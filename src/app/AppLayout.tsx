@@ -1,5 +1,4 @@
 import { NavLink, Outlet, useMatches } from 'react-router'
-import { Sprout } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { NAV_ITEMS, SETTINGS_NAV_ITEM } from './navItems'
 
@@ -42,9 +41,9 @@ function SideNav() {
     >
       <div className="flex items-center gap-2.5 px-3 pb-6">
         <span className="flex size-9 items-center justify-center rounded-input bg-primary text-primary-foreground">
-          <Sprout className="size-5" aria-hidden />
+          <span className="brand-mark size-5" aria-hidden />
         </span>
-        <strong className="text-base leading-tight">MyBabyLog</strong>
+        <strong className="brand-wordmark text-base leading-tight">MyBabyLog</strong>
       </div>
       {[...NAV_ITEMS, SETTINGS_NAV_ITEM].map(({ to, label, icon: Icon, end }) => (
         <NavLink

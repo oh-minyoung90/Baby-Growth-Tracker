@@ -20,8 +20,14 @@ GNU GPL version 3 전문: /licenses/GPL-3.0.txt
 
 이 소프트웨어는 각 라이선스에 명시된 대로 보증 없이 제공됩니다.
 
-Lucide Sprout icon
-앱 메뉴·favicon·홈 화면 PNG 아이콘에 사용합니다.
+Quicksand 700
+MyBabyLog 이름 표기에 라틴 글자 서브셋을 사용합니다.
+저작권: Copyright 2011 The Quicksand Project Authors
+소스: https://github.com/andrew-paglinawan/QuicksandFamily
+라이선스 전문: /licenses/quicksand-OFL-1.1.txt
+
+Lucide Icons
+앱 메뉴와 기록 화면의 기능 아이콘에 사용합니다.
 https://lucide.dev/
 라이선스 전문: /licenses/lucide-ISC.txt
 ISC License

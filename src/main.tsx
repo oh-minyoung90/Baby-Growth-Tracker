@@ -14,8 +14,23 @@ import './index.css'
 applyTheme()
 
 const router = createBrowserRouter(routes)
+const root = document.getElementById('root')!
+const splash = document.getElementById('launch-splash')
+if (splash) {
+  const fade = splash.getAnimations?.()[0]
+  const revealApp = () => {
+    root.inert = false
+    splash.remove()
+  }
+  if (fade) {
+    root.inert = true
+    void fade.finished.then(revealApp, revealApp)
+  } else {
+    revealApp()
+  }
+}
 
-createRoot(document.getElementById('root')!, safeRootErrors).render(
+createRoot(root, safeRootErrors).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

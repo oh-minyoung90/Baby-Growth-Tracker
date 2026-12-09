@@ -1,0 +1,74 @@
+@font-face {
+  font-family: Quicksand;
+  src: url('../assets/brand/quicksand-700-wordmark.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+42, U+4C-4D, U+61-62, U+67, U+6F, U+79;
+}
+
+:root {
+  --brand-purple: #6e54d6;
+  --brand-on-purple: #ffffff;
+}
+
+.brand-mark {
+  display: inline-block;
+  flex: none;
+  background-color: currentColor;
+  mask: url('../assets/brand/mark.svg') center / contain no-repeat;
+}
+
+.brand-wordmark {
+  font-family: Quicksand, var(--font-sans, system-ui, sans-serif);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.launch-splash {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  background: var(--brand-purple);
+  color: var(--brand-on-purple);
+  animation: launch-splash-fade 440ms ease-in-out 1250ms both;
+}
+
+.launch-brand {
+  position: absolute;
+  inset-inline: 0;
+  top: 49%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(5px, 1.8vw, 8px);
+  transform: translateY(-50%);
+  animation: launch-splash-fade 240ms ease-out 1250ms both;
+}
+
+.launch-brand .brand-mark {
+  width: min(27vw, 108px);
+  aspect-ratio: 1;
+}
+
+.launch-brand .brand-wordmark {
+  font-size: clamp(16px, 5.8vw, 23px);
+  line-height: 1.2;
+}
+
+@keyframes launch-splash-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch-splash {
+    display: none;
+  }
+}

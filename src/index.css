@@ -88,8 +88,8 @@
 }
 
 :root {
-  --primary: #6e54d6;
-  --on-primary: #ffffff;
+  --primary: var(--brand-purple);
+  --on-primary: var(--brand-on-purple);
   --soft: #f0ebff;
   --soft-text: #4a35a6;
   --bg: #f8f9fa;

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Mail, Sprout } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { FieldError } from '@/components/form/Field'
@@ -46,9 +46,9 @@ export function LoginPage() {
     <main className="mx-auto flex min-h-dvh w-full max-w-100 flex-col px-6 pb-8">
       <div className="flex flex-1 flex-col items-center justify-center gap-3.5 py-10 text-center">
         <span className="flex size-18 items-center justify-center rounded-[24px] bg-primary text-primary-foreground">
-          <Sprout className="size-9" aria-hidden />
+          <span className="brand-mark size-9" aria-hidden />
         </span>
-        <h1 className="text-[26px] font-bold tracking-tight">MyBabyLog</h1>
+        <h1 className="brand-wordmark text-[26px]">MyBabyLog</h1>
         <p className="text-[15px] text-muted-foreground">우리 아이의 성장과 처음을 한곳에</p>
       </div>
 
