@@ -30,9 +30,10 @@ function renderAt(path: string, auth: AuthState = signedIn) {
 
 describe('로그인 여부에 따른 이동', () => {
   it('로그인하지 않으면 로그인 화면으로 보낸다', async () => {
-    const router = renderAt('/growth/timeline', signedOut)
+    const router = renderAt('/meals/week?date=2026-12-10&meal=breakfast', signedOut)
     expect(await screen.findByRole('button', { name: '인증 코드 받기' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.state.from).toBe('/meals/week?date=2026-12-10&meal=breakfast')
   })
 
   it('로그인 상태를 확인하는 동안에는 불러오는 중을 보여 준다', () => {

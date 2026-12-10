@@ -1,5 +1,5 @@
 import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { supabase } from '@/lib/supabase'
 import { sendLoginCode, verifyLoginCode } from './authApi'
 
@@ -18,7 +18,18 @@ beforeEach(() => {
   verifyOtp.mockReset()
 })
 
+afterEach(() => vi.unstubAllEnvs())
+
 describe('sendLoginCode', () => {
+  it('dev에서만 새 계정 생성을 요청하고 발송 실패를 표시한다', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://mahhdygzpzqvfklxvqed.supabase.co')
+    signIn.mockResolvedValue(fail(new AuthApiError('disabled', 422, 'otp_disabled')))
+    expect(await sendLoginCode('new@example.com')).toEqual({ ok: false, reason: 'unknown' })
+    expect(signIn).toHaveBeenCalledWith({
+      email: 'new@example.com',
+      options: { shouldCreateUser: true },
+    })
+  })
   it('회원가입 없이 코드만 요청한다', async () => {
     signIn.mockResolvedValue(ok as never)
     await sendLoginCode('parent@example.com')

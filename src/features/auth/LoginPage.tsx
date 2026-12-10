@@ -1,3 +1,4 @@
+import { allowsEmailSignup } from './signupMode'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Mail } from 'lucide-react'
@@ -38,9 +39,42 @@ const SEND_ERROR: Record<Exclude<SendCodeResult, { ok: true }>['reason'], string
   unknown: '코드를 보내지 못했어요. 잠시 후 다시 시도해 주세요',
 }
 
+const pendingCodeSchema = z.object({
+  email: z.email(),
+  sentAt: z.number(),
+})
+type PendingCode = z.infer<typeof pendingCodeSchema>
+const pendingKey = 'mybabylog:pending-email:' + import.meta.env.VITE_SUPABASE_URL
+
+function readPendingCode(): PendingCode | null {
+  try {
+    const result = pendingCodeSchema.safeParse(
+      JSON.parse(sessionStorage.getItem(pendingKey) ?? 'null'),
+    )
+    if (result.success && Date.now() - result.data.sentAt < CODE_VALID_SECONDS * 1000)
+      return result.data
+  } catch {
+    // 세션 저장소 사용이 제한된 브라우저에서는 화면 상태만 사용한다.
+  }
+  return null
+}
+
+function storePendingCode(value: PendingCode | null) {
+  try {
+    if (value) sessionStorage.setItem(pendingKey, JSON.stringify(value))
+    else sessionStorage.removeItem(pendingKey)
+  } catch {
+    // 메일 인증은 저장소 없이도 진행할 수 있다.
+  }
+}
+
 export function LoginPage() {
   usePageTitle('로그인')
-  const [email, setEmail] = useState<string | null>(null)
+  const [pending, setPending] = useState(readPendingCode)
+  function updatePending(value: PendingCode | null) {
+    storePendingCode(value)
+    setPending(value)
+  }
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-100 flex-col px-6 pb-8">
@@ -52,10 +86,14 @@ export function LoginPage() {
         <p className="text-[15px] text-muted-foreground">우리 아이의 성장과 처음을 한곳에</p>
       </div>
 
-      {email === null ? (
-        <EmailStep onSent={setEmail} />
+      {pending === null ? (
+        <EmailStep onSent={(email) => updatePending({ email, sentAt: Date.now() })} />
       ) : (
-        <CodeStep email={email} onChangeEmail={() => setEmail(null)} />
+        <CodeStep
+          pending={pending}
+          onResent={updatePending}
+          onChangeEmail={() => updatePending(null)}
+        />
       )}
     </main>
   )
@@ -99,15 +137,26 @@ function EmailStep({ onSent }: { onSent: (email: string) => void }) {
         {isSubmitting ? '보내는 중…' : '인증 코드 받기'}
       </Button>
       <p className="text-center text-[13px] text-muted-foreground">
-        등록된 계정만 로그인할 수 있어요
+        {allowsEmailSignup()
+          ? '처음이라면 이메일 인증 후 가입할 수 있어요'
+          : '등록된 계정만 로그인할 수 있어요'}
       </p>
     </form>
   )
 }
 
-function CodeStep({ email, onChangeEmail }: { email: string; onChangeEmail: () => void }) {
-  const [expiresAt, setExpiresAt] = useState(() => Date.now() + CODE_VALID_SECONDS * 1000)
-  const [resendAt, setResendAt] = useState(() => Date.now() + RESEND_WAIT_SECONDS * 1000)
+function CodeStep({
+  pending,
+  onResent,
+  onChangeEmail,
+}: {
+  pending: PendingCode
+  onResent: (next: PendingCode) => void
+  onChangeEmail: () => void
+}) {
+  const { email, sentAt } = pending
+  const expiresAt = sentAt + CODE_VALID_SECONDS * 1000
+  const resendAt = sentAt + RESEND_WAIT_SECONDS * 1000
   const [serverError, setServerError] = useState<string | null>(null)
   const [notice, setNotice] = useState(
     '입력한 이메일로 인증 코드를 보냈어요. 메일함을 확인해 주세요',
@@ -132,11 +181,14 @@ function CodeStep({ email, onChangeEmail }: { email: string; onChangeEmail: () =
     const result = await verifyLoginCode(email, code)
     if (!result.ok) {
       setServerError(
-        result.reason === 'network'
-          ? '인터넷 연결을 확인해 주세요'
-          : '코드가 맞지 않거나 만료되었어요',
+        result.reason === 'invalid'
+          ? '코드가 맞지 않거나 만료되었어요'
+          : result.reason === 'unknown'
+            ? '코드를 확인하지 못했어요. 잠시 후 다시 시도해 주세요'
+            : SEND_ERROR[result.reason],
       )
     }
+    if (result.ok) storePendingCode(null)
     // 성공하면 로그인 상태가 바뀌어 화면이 자동으로 넘어간다
   })
 
@@ -150,8 +202,7 @@ function CodeStep({ email, onChangeEmail }: { email: string; onChangeEmail: () =
       return
     }
     reset({ code: '' })
-    setExpiresAt(Date.now() + CODE_VALID_SECONDS * 1000)
-    setResendAt(Date.now() + RESEND_WAIT_SECONDS * 1000)
+    onResent({ email, sentAt: Date.now() })
     setNotice('새 인증 코드를 보냈어요. 이전 코드는 쓸 수 없어요')
   }
 
@@ -201,7 +252,7 @@ function CodeStep({ email, onChangeEmail }: { email: string; onChangeEmail: () =
         {error && <FieldError id="login-code-error">{error}</FieldError>}
       </div>
 
-      <Button type="submit" size="lg" disabled={isSubmitting || expired}>
+      <Button type="submit" size="lg" disabled={isSubmitting || resending || expired}>
         {isSubmitting ? '확인하는 중…' : '로그인'}
       </Button>
 
@@ -214,7 +265,7 @@ function CodeStep({ email, onChangeEmail }: { email: string; onChangeEmail: () =
           variant="ghost"
           size="sm"
           className="font-bold text-soft-text"
-          disabled={resendRemaining > 0 || resending}
+          disabled={resendRemaining > 0 || resending || isSubmitting}
           onClick={resend}
         >
           {resendRemaining > 0 ? `코드 다시 받기 (${resendRemaining}초)` : '코드 다시 받기'}

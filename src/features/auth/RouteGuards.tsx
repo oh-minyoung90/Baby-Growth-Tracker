@@ -8,7 +8,13 @@ export function RequireAuth() {
   const location = useLocation()
   if (auth.status === 'loading') return <FullScreenLoading />
   if (auth.status === 'signedOut') {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location.pathname + location.search + location.hash }}
+      />
+    )
   }
   return <Outlet />
 }

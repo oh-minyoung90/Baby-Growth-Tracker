@@ -1,4 +1,5 @@
 import { isAuthApiError } from '@supabase/supabase-js'
+import { allowsEmailSignup } from './signupMode'
 import { supabase } from '@/lib/supabase'
 
 /**
@@ -8,7 +9,8 @@ import { supabase } from '@/lib/supabase'
 
 export type SendCodeResult =
   { ok: true } | { ok: false; reason: 'rateLimited' | 'network' | 'unknown' }
-export type VerifyCodeResult = { ok: true } | { ok: false; reason: 'invalid' | 'network' }
+export type VerifyCodeResult =
+  { ok: true } | { ok: false; reason: 'invalid' | 'network' | 'rateLimited' | 'unknown' }
 
 function isNetworkError(error: unknown): boolean {
   return (
@@ -18,20 +20,20 @@ function isNetworkError(error: unknown): boolean {
 }
 
 /**
- * 이메일로 6자리 코드를 보낸다. 회원가입은 막혀 있어 등록된 계정에만 실제로 발송된다.
+ * 이메일로 6자리 코드를 보낸다. 개발 프로젝트는 새 보호자의 가입도 허용한다.
  * 등록되지 않은 이메일도 성공처럼 처리한다: 어떤 이메일이 허용된 계정인지 드러내지 않기 위함 (FR-AUTH-02)
  */
 export async function sendLoginCode(email: string): Promise<SendCodeResult> {
   try {
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { shouldCreateUser: false },
+      options: { shouldCreateUser: allowsEmailSignup() },
     })
     if (!error) return { ok: true }
     if (isNetworkError(error)) return { ok: false, reason: 'network' }
     if (isAuthApiError(error) && error.status === 429) return { ok: false, reason: 'rateLimited' }
     // 등록되지 않은 이메일(회원가입 차단)은 성공과 같은 화면을 보여 준다
-    if (isAuthApiError(error) && (error.code === 'otp_disabled' || error.status === 422)) {
+    if (!allowsEmailSignup() && isAuthApiError(error) && error.code === 'otp_disabled') {
       return { ok: true }
     }
     return { ok: false, reason: 'unknown' }
@@ -45,8 +47,13 @@ export async function verifyLoginCode(email: string, code: string): Promise<Veri
   try {
     const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
     if (!error) return { ok: true }
-    return { ok: false, reason: isNetworkError(error) ? 'network' : 'invalid' }
+    if (isNetworkError(error)) return { ok: false, reason: 'network' }
+    if (isAuthApiError(error) && error.status === 429) return { ok: false, reason: 'rateLimited' }
+    return {
+      ok: false,
+      reason: isAuthApiError(error) && error.code === 'otp_expired' ? 'invalid' : 'unknown',
+    }
   } catch (error) {
-    return { ok: false, reason: isNetworkError(error) ? 'network' : 'invalid' }
+    return { ok: false, reason: isNetworkError(error) ? 'network' : 'unknown' }
   }
 }

@@ -32,6 +32,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  sessionStorage.clear()
   vi.useRealTimers()
 })
 
@@ -86,6 +87,18 @@ describe('코드 단계', () => {
     await user.click(screen.getByRole('button', { name: '로그인' }))
     expect(await screen.findByText('6자리 숫자를 입력해 주세요')).toBeInTheDocument()
     expect(verify).not.toHaveBeenCalled()
+  })
+
+  it('메일 앱에서 돌아와 페이지를 다시 열어도 남은 시간과 이메일을 복구한다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const first = render(<LoginPage />)
+    await goToCodeStep(user)
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    first.unmount()
+    render(<LoginPage />)
+    expect(screen.getByText('09:30')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /코드 다시 받기/ })).toBeDisabled()
+    expect(send).toHaveBeenCalledTimes(1)
   })
 
   it('코드가 틀리면 안내한다 (FR-AUTH-04)', async () => {
