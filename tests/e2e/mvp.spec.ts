@@ -76,6 +76,57 @@ test('로그인 가드, 첫 등록, 빈 화면과 홈 식단 입력', async ({ p
   await expect.poll(async () => (await exported(data)).data.foods.length).toBeGreaterThan(0)
 })
 
+test('두 기기의 첫 등록은 먼저 저장된 아이와 기본 음식만 남긴다', async ({
+  page,
+  browser,
+  data,
+}) => {
+  await replace(data, emptyBackup(data.owner))
+  const other = await browser.newContext()
+  try {
+    await authenticate(other, data)
+    const secondPage = await other.newPage()
+    const devices = [page, secondPage]
+    const profiles = [
+      { nickname: '첫기기', birth_date: '2026-01-08' },
+      { nickname: '다른기기', birth_date: '2026-02-09' },
+    ]
+    await Promise.all(
+      devices.map(async (device, i) => {
+        await device.goto('http://127.0.0.1:4173/setup')
+        await device.getByLabel('이름 또는 별명').fill(profiles[i].nickname)
+        await device.getByLabel('생년월일').fill(profiles[i].birth_date)
+      }),
+    )
+    const responses = devices.map((device) =>
+      device.waitForResponse(
+        (response) =>
+          response.url().endsWith('/rpc/register_first_child') &&
+          response.request().method() === 'POST',
+      ),
+    )
+    await Promise.all(
+      devices.map((device) => device.getByRole('button', { name: '시작하기' }).click()),
+    )
+    const attempts = await Promise.all(responses)
+    expect(attempts.filter((result) => result.ok())).toHaveLength(1)
+    const winner = profiles[attempts.findIndex((result) => result.ok())]
+    expect(await attempts.find((result) => !result.ok())!.json()).toMatchObject({
+      code: '23505',
+      message: 'first_child_exists',
+    })
+    for (const device of devices) {
+      await expect(device.getByRole('heading', { level: 1, name: winner.nickname })).toBeVisible()
+    }
+    const backup = await exported(data)
+    expect(backup.data.children).toHaveLength(1)
+    expect(backup.data.children[0]).toMatchObject(winner)
+    expect(backup.data.foods.length).toBeGreaterThan(0)
+  } finally {
+    await other.close()
+  }
+})
+
 test('키·몸무게: 빈 차트 → 검증 → 1건 → 수정·삭제', async ({ page, data }) => {
   await page.goto('/growth/body')
   await expect(page.getByText('아직 측정 기록이 없어요', { exact: true })).toBeVisible()

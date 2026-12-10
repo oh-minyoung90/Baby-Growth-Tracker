@@ -6,31 +6,32 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { todayString } from '@/domain/date'
 import type { AuthState } from '@/lib/auth'
 import { renderApp } from '@/test/renderApp'
-import { ChildSaveError, fetchMyChild, saveChild, type Child } from '@/lib/childApi'
-import { seedDefaultFoods } from '@/lib/foodApi'
+import {
+  ChildSaveError,
+  fetchMyChild,
+  registerFirstChild,
+  updateChild,
+  type Child,
+} from '@/lib/childApi'
 
 // 아이 정보 등록·수정 (T-13, FR-CHILD-01~03). 테스트 데이터는 가명이다.
 vi.mock('@/lib/childApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/childApi')>()),
   fetchMyChild: vi.fn(),
-  saveChild: vi.fn(),
-}))
-vi.mock('@/lib/foodApi', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/foodApi')>()),
-  seedDefaultFoods: vi.fn(),
+  registerFirstChild: vi.fn(),
+  updateChild: vi.fn(),
 }))
 const mockedFetchChild = vi.mocked(fetchMyChild)
-const mockedSaveChild = vi.mocked(saveChild)
+const mockedRegisterChild = vi.mocked(registerFirstChild)
+const mockedUpdateChild = vi.mocked(updateChild)
 
 const auth: AuthState = { status: 'signedIn', session: { user: { id: 'u1' } } as Session }
 const saved: Child = { id: 'c1', nickname: '하늘이', birthDate: '2026-01-08' }
 
 beforeEach(() => {
   mockedFetchChild.mockReset()
-  mockedSaveChild.mockReset()
-  mockedSaveChild.mockImplementation(async (_ownerId, input) => ({ id: 'c1', ...input }))
-  vi.mocked(seedDefaultFoods).mockReset()
-  vi.mocked(seedDefaultFoods).mockResolvedValue(42)
+  mockedRegisterChild.mockReset().mockImplementation(async (input) => ({ id: 'c1', ...input }))
+  mockedUpdateChild.mockReset().mockImplementation(async (id, input) => ({ id, ...input }))
 })
 
 function nameInput() {
@@ -61,7 +62,7 @@ describe('첫 등록 (SCR-02)', () => {
     expect(
       screen.getByText('날짜를 선택해 주세요', { selector: '[role=alert]' }),
     ).toBeInTheDocument()
-    expect(mockedSaveChild).not.toHaveBeenCalled()
+    expect(mockedRegisterChild).not.toHaveBeenCalled()
   })
 
   it('공백만 입력한 이름은 받지 않는다', async () => {
@@ -70,7 +71,7 @@ describe('첫 등록 (SCR-02)', () => {
     setBirth('2026-01-08')
     await userEvent.click(screen.getByRole('button', { name: '시작하기' }))
     expect(await screen.findByText('이름 또는 별명을 입력해 주세요')).toBeInTheDocument()
-    expect(mockedSaveChild).not.toHaveBeenCalled()
+    expect(mockedRegisterChild).not.toHaveBeenCalled()
   })
 
   it('이름은 20자까지만 입력되고 글자 수를 보여 준다', async () => {
@@ -87,7 +88,7 @@ describe('첫 등록 (SCR-02)', () => {
     setBirth(todayString(addDays(new Date(), 1)))
     await userEvent.click(screen.getByRole('button', { name: '시작하기' }))
     expect(await screen.findByText('오늘 이후 날짜는 고를 수 없어요')).toBeInTheDocument()
-    expect(mockedSaveChild).not.toHaveBeenCalled()
+    expect(mockedRegisterChild).not.toHaveBeenCalled()
   })
 
   it('입력하는 대로 오늘 생후 일수를 미리 보여 준다', async () => {
@@ -104,42 +105,37 @@ describe('첫 등록 (SCR-02)', () => {
     setBirth('2026-01-08')
     await userEvent.click(screen.getByRole('button', { name: '시작하기' }))
     expect(await screen.findByRole('heading', { level: 1, name: /^하늘이/ })).toBeInTheDocument()
-    expect(mockedSaveChild).toHaveBeenCalledWith('u1', {
+    expect(mockedRegisterChild).toHaveBeenCalledWith({
       nickname: '하늘이',
       birthDate: '2026-01-08',
     })
     expect(router.state.location.pathname).toBe('/')
   })
 
-  it('아이 정보를 저장한 뒤 기본 음식 목록을 추가한다 (FR-FOOD-07)', async () => {
-    await renderSetup()
-    await userEvent.type(nameInput(), '하늘이')
-    setBirth('2026-01-08')
-    await userEvent.click(screen.getByRole('button', { name: '시작하기' }))
-    expect(await screen.findByRole('heading', { level: 1, name: /^하늘이/ })).toBeInTheDocument()
-    expect(seedDefaultFoods).toHaveBeenCalledTimes(1)
-    expect(mockedSaveChild.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(seedDefaultFoods).mock.invocationCallOrder[0],
-    )
+  it('조회에 실패하면 등록 폼을 숨기고 다시 조회한 기존 아이를 연다', async () => {
+    mockedFetchChild.mockRejectedValueOnce(new Error('network')).mockResolvedValue(saved)
+    const { router } = renderApp('/setup', auth)
+    const error = await screen.findByRole('alert')
+    expect(screen.queryByRole('button', { name: '시작하기' })).not.toBeInTheDocument()
+    await userEvent.click(within(error).getByRole('button', { name: '다시 시도' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: saved.nickname }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/')
+    expect(mockedRegisterChild).not.toHaveBeenCalled()
   })
 
-  it('기본 음식 추가에 실패하면 등록 화면에 남고, 다시 시도하면 이어서 추가한다', async () => {
-    vi.mocked(seedDefaultFoods).mockRejectedValueOnce(new Error('network'))
-    const { router } = await renderSetup()
-    await userEvent.type(nameInput(), '하늘이')
-    setBirth('2026-01-08')
+  it('다른 기기에서 먼저 등록했으면 기존 아이를 다시 조회하고 수정하지 않는다', async () => {
+    await renderSetup()
+    mockedRegisterChild.mockRejectedValueOnce(new ChildSaveError('alreadyRegistered'))
+    mockedFetchChild.mockResolvedValue(saved)
+    await userEvent.type(nameInput(), '다른 별명')
+    setBirth('2026-01-09')
     await userEvent.click(screen.getByRole('button', { name: '시작하기' }))
-
-    const banner = await screen.findByRole('alert')
-    expect(banner).toHaveTextContent('저장하지 못했어요. 인터넷 연결을 확인해 주세요')
-    expect(router.state.location.pathname).toBe('/setup')
-
-    await userEvent.click(within(banner).getByRole('button', { name: '다시 시도' }))
-    expect(await screen.findByRole('heading', { level: 1, name: /^하늘이/ })).toBeInTheDocument()
-    // 아이 정보는 덮어쓰고(upsert), 기본 음식은 같은 이름을 건너뛰므로 다시 호출해도 된다
-    expect(mockedSaveChild).toHaveBeenCalledTimes(2)
-    expect(seedDefaultFoods).toHaveBeenCalledTimes(2)
-    expect(router.state.location.pathname).toBe('/')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: saved.nickname }),
+    ).toBeInTheDocument()
+    expect(mockedUpdateChild).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -147,7 +143,7 @@ describe('첫 등록 (SCR-02)', () => {
     ['futureDate', '오늘 이후 날짜는 고를 수 없어요'],
     ['invalid', '이름은 1~20자로 입력해 주세요'],
   ] as const)('저장에 실패하면(%s) 안내하고 입력값을 그대로 둔다', async (reason, message) => {
-    mockedSaveChild.mockRejectedValue(new ChildSaveError(reason))
+    mockedRegisterChild.mockRejectedValue(new ChildSaveError(reason))
     const { router } = await renderSetup()
     await userEvent.type(nameInput(), '하늘이')
     setBirth('2026-01-08')
@@ -161,7 +157,7 @@ describe('첫 등록 (SCR-02)', () => {
 describe('네트워크 오류 (기능요구사항서 3.4)', () => {
   it('상단에 안내하고, 입력값을 유지한 채 다시 시도할 수 있다', async () => {
     mockedFetchChild.mockResolvedValue(null)
-    mockedSaveChild.mockRejectedValueOnce(new ChildSaveError('network'))
+    mockedRegisterChild.mockRejectedValueOnce(new ChildSaveError('network'))
     const { router } = renderApp('/setup', auth)
     await screen.findByRole('heading', { name: /아이 정보를/ })
     await userEvent.type(nameInput(), '하늘이')
@@ -174,7 +170,7 @@ describe('네트워크 오류 (기능요구사항서 3.4)', () => {
 
     await userEvent.click(within(banner).getByRole('button', { name: '다시 시도' }))
     expect(await screen.findByRole('heading', { level: 1, name: /^하늘이/ })).toBeInTheDocument()
-    expect(mockedSaveChild).toHaveBeenCalledTimes(2)
+    expect(mockedRegisterChild).toHaveBeenCalledTimes(2)
     expect(router.state.location.pathname).toBe('/')
   })
 })
@@ -207,13 +203,13 @@ describe('설정에서 수정 (FR-CHILD-03)', () => {
     await userEvent.type(nameInput(), '바다')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
     expect(await screen.findByText('저장했어요')).toBeInTheDocument()
-    expect(mockedSaveChild).toHaveBeenCalledWith('u1', {
+    expect(mockedUpdateChild).toHaveBeenCalledWith(saved.id, {
       nickname: '바다',
       birthDate: '2026-01-08',
     })
     expect(router.state.location.pathname).toBe('/settings')
-    // 기본 음식은 첫 등록 때만 추가한다
-    expect(seedDefaultFoods).not.toHaveBeenCalled()
+    // 수정은 등록 요청을 보내지 않는다
+    expect(mockedRegisterChild).not.toHaveBeenCalled()
   })
 
   it('생년월일을 바꾸면 한 번 더 묻고, 취소하면 저장하지 않는다', async () => {
@@ -224,7 +220,7 @@ describe('설정에서 수정 (FR-CHILD-03)', () => {
     expect(dialog).toHaveTextContent('모든 기록의 생후 일수 표시가 바뀌어요')
     await userEvent.click(within(dialog).getByRole('button', { name: '취소' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(mockedSaveChild).not.toHaveBeenCalled()
+    expect(mockedUpdateChild).not.toHaveBeenCalled()
     expect(router.state.location.pathname).toBe('/settings/child')
   })
 
@@ -235,7 +231,7 @@ describe('설정에서 수정 (FR-CHILD-03)', () => {
     const dialog = await screen.findByRole('alertdialog')
     await userEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }))
     expect(await screen.findByText('저장했어요')).toBeInTheDocument()
-    expect(mockedSaveChild).toHaveBeenCalledWith('u1', {
+    expect(mockedUpdateChild).toHaveBeenCalledWith(saved.id, {
       nickname: '하늘이',
       birthDate: '2026-01-09',
     })

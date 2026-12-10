@@ -1,6 +1,8 @@
 import { Navigate, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { signOut } from '@/lib/auth'
+import { ErrorBanner } from '@/components/ErrorBanner'
+import { NETWORK_ERROR_MESSAGES } from '@/lib/messages'
 import { FullScreenLoading } from '@/components/FullScreenLoading'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { ChildForm } from './ChildForm'
@@ -10,9 +12,20 @@ import { useChild } from '@/lib/useChild'
 export function ChildSetupPage() {
   usePageTitle('아이 정보 등록')
   const navigate = useNavigate()
-  const { data: child, isPending } = useChild()
+  const { data: child, isPending, isError, isFetching, refetch } = useChild()
 
   if (isPending) return <FullScreenLoading />
+  if (isError) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-100 flex-col justify-center px-6">
+        <ErrorBanner
+          message={NETWORK_ERROR_MESSAGES.load}
+          retrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      </main>
+    )
+  }
   // 이미 등록했다면 수정은 설정에서 한다
   if (child) return <Navigate to="/" replace />
 

@@ -724,6 +724,28 @@ export type Database = {
         Args: { food_ids: string[]; meal_entry_id?: string }
         Returns: Json
       }
+      register_first_child: {
+        Args: {
+          p_birth_date: string
+          p_nickname: string
+          p_profile_photo?: string
+        }
+        Returns: {
+          birth_date: string
+          created_at: string
+          id: string
+          nickname: string
+          owner_id: string
+          profile_photo: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "children"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       release_food_caution: {
         Args: { food_id: string; reason?: string }
         Returns: {

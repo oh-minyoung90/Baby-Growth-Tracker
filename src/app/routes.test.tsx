@@ -14,7 +14,8 @@ const signedOut: AuthState = { status: 'signedOut', session: null }
 vi.mock('@/lib/childApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/childApi')>()),
   fetchMyChild: vi.fn(),
-  saveChild: vi.fn(),
+  registerFirstChild: vi.fn(),
+  updateChild: vi.fn(),
 }))
 const mockedFetchChild = vi.mocked(fetchMyChild)
 
