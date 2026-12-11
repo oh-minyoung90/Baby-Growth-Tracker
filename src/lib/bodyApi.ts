@@ -1,3 +1,4 @@
+import { RecordConflictError } from './recordConflict'
 import { currentChildId } from './childSelection'
 import type { PostgrestError } from '@supabase/supabase-js'
 import type { Tables } from '@/lib/database.types'
@@ -7,6 +8,7 @@ import { supabase } from '@/lib/supabase'
 /** 키·몸무게 측정 (F-05) */
 export interface BodyMeasure {
   id: string
+  updatedAt?: string
   /** 측정 날짜 'YYYY-MM-DD' */
   date: string
   heightCm: number | null
@@ -14,7 +16,7 @@ export interface BodyMeasure {
   memo: string | null
 }
 
-export type BodyMeasureInput = Omit<BodyMeasure, 'id'>
+export type BodyMeasureInput = Omit<BodyMeasure, 'id' | 'updatedAt'>
 
 /** 저장 실패 이유. 화면은 이 값으로 안내 문구와 표시할 입력칸을 고른다 */
 export type BodySaveErrorReason =
@@ -36,13 +38,17 @@ export class BodySaveError extends Error {
   }
 }
 
-const COLUMNS = 'id, date, height_cm, weight_kg, memo'
+const COLUMNS = 'id, updated_at, date, height_cm, weight_kg, memo'
 
-type Row = Pick<Tables<'body_measures'>, 'id' | 'date' | 'height_cm' | 'weight_kg' | 'memo'>
+type Row = Pick<
+  Tables<'body_measures'>,
+  'id' | 'updated_at' | 'date' | 'height_cm' | 'weight_kg' | 'memo'
+>
 
 function toMeasure(row: Row): BodyMeasure {
   return {
     id: row.id,
+    updatedAt: row.updated_at,
     date: row.date,
     heightCm: row.height_cm,
     weightKg: row.weight_kg,
@@ -99,23 +105,31 @@ export async function createBodyMeasure(input: BodyMeasureInput): Promise<BodyMe
   return toMeasure(data)
 }
 
-export async function updateBodyMeasure(id: string, input: BodyMeasureInput): Promise<BodyMeasure> {
-  const { data, error } = await supabase
+export async function updateBodyMeasure(
+  id: string,
+  input: BodyMeasureInput,
+  updatedAt?: string,
+): Promise<BodyMeasure> {
+  const query = supabase
     .from('body_measures')
     .update(toRow(input))
     .eq('child_id', currentChildId())
     .eq('id', id)
-    .select(COLUMNS)
-    .single()
+  const scoped = updatedAt ? query.eq('updated_at', updatedAt) : query
+  const { data, error } = await scoped.select(COLUMNS).maybeSingle()
   if (error) throw toSaveError(error, input)
+  if (!data) throw new RecordConflictError()
   return toMeasure(data)
 }
 
-export async function deleteBodyMeasure(id: string): Promise<void> {
-  const { error } = await supabase
+export async function deleteBodyMeasure(id: string, updatedAt?: string): Promise<void> {
+  const query = supabase
     .from('body_measures')
     .delete()
     .eq('child_id', currentChildId())
     .eq('id', id)
+  const scoped = updatedAt ? query.eq('updated_at', updatedAt) : query
+  const { data, error } = await scoped.select('id').maybeSingle()
   if (error) throw error
+  if (!data) throw new RecordConflictError()
 }

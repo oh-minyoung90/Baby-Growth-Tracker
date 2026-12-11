@@ -170,3 +170,124 @@ test('공유 레시피와 준비 항목은 두 아이에게 보이고 음식 주
     await db.from('children').delete().eq('id', second).throwOnError()
   }
 })
+
+test('두 기기의 형제 식단·수면은 각각 저장되고 같은 기록의 후속 수정은 확인이 필요하다', async ({
+  page,
+  browser,
+  data,
+}) => {
+  const db = data.client
+  const first = (await db.from('children').select('id').single().throwOnError()).data.id
+  const second = crypto.randomUUID()
+  const other = await browser.newContext({ timezoneId: 'Asia/Seoul' })
+  const save = (target: typeof page) =>
+    target.getByRole('button', { name: '저장', exact: true }).click()
+  const choose = async (target: typeof page, from: string, to: string) => {
+    await target.goto('http://127.0.0.1:4173/')
+    await target.getByRole('button', { name: from + ', 아이 선택' }).click()
+    await target
+      .getByRole('dialog')
+      .getByRole('button', { name: new RegExp(to) })
+      .click()
+    await expect(target.getByRole('button', { name: to + ', 아이 선택' })).toBeVisible()
+  }
+  await db
+    .rpc('register_sibling', {
+      p_existing_child: first,
+      p_id: second,
+      p_nickname: '형제동시저장',
+      p_birth_date: '2026-01-10',
+    })
+    .throwOnError()
+  try {
+    await authenticate(other, data)
+    const secondPage = await other.newPage()
+    await choose(secondPage, '자동검증아기', '형제동시저장')
+    const edits = [page, secondPage]
+    await Promise.all(
+      edits.map(async (target, i) => {
+        await target.goto(
+          `http://127.0.0.1:4173/meals/week?record=new&date=${day()}&meal=breakfast`,
+        )
+        await target.getByLabel('메뉴 직접 입력 (선택)', { exact: true }).fill(`아이 ${i + 1} 아침`)
+        await save(target)
+        await expect(target.getByRole('dialog', { name: '식단 기록' })).toHaveCount(0)
+        await target.goto(`http://127.0.0.1:4173/sleep/new?date=${day(-1)}`)
+        await target.getByLabel('잠든 시간', { exact: true }).fill(i === 0 ? '21:00' : '22:00')
+        await target.getByLabel('일어난 시간', { exact: true }).fill('07:00')
+        await target.getByLabel('메모', { exact: true }).fill(`아이 ${i + 1} 밤잠`)
+        await save(target)
+        await expect(target).toHaveURL(/\/sleep$/)
+      }),
+    )
+    const meals = (
+      await db.from('meal_entries').select('id,child_id,menu_name').eq('date', day()).throwOnError()
+    ).data
+    const logs = (
+      await db.from('sleep_logs').select('id,child_id,memo').eq('date', day(-1)).throwOnError()
+    ).data
+    expect(meals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ child_id: first, menu_name: '아이 1 아침' }),
+        expect.objectContaining({ child_id: second, menu_name: '아이 2 아침' }),
+      ]),
+    )
+    expect(logs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ child_id: first, memo: '아이 1 밤잠' }),
+        expect.objectContaining({ child_id: second, memo: '아이 2 밤잠' }),
+      ]),
+    )
+    await choose(secondPage, '형제동시저장', '자동검증아기')
+    const mealId = meals.find((item) => item.child_id === first)!.id
+    const logId = logs.find((item) => item.child_id === first)!.id
+    for (const path of [`/meals/week?record=${mealId}`, `/sleep/${logId}`]) {
+      const sleep = path.startsWith('/sleep')
+      const before = sleep
+        ? (await db.from('sleep_logs').select('updated_at').eq('id', logId).single().throwOnError())
+            .data.updated_at
+        : undefined
+      await Promise.all(edits.map((target) => target.goto('http://127.0.0.1:4173' + path)))
+      const memo = (target: typeof page) => target.getByLabel('메모', { exact: true })
+      await memo(page).fill('먼저 저장한 메모')
+      await memo(secondPage).fill('아직 저장하지 않은 메모')
+      await save(page)
+      if (path.startsWith('/meals'))
+        await expect(page.getByRole('dialog', { name: '식단 수정' })).toHaveCount(0)
+      else await expect(page).toHaveURL(/\/sleep$/)
+      if (sleep) {
+        const firstSave = (
+          await db
+            .from('sleep_logs')
+            .select('updated_at,memo')
+            .eq('id', logId)
+            .single()
+            .throwOnError()
+        ).data
+        expect(firstSave.memo).toBe('먼저 저장한 메모')
+        expect(firstSave.updated_at).not.toBe(before)
+        const request = secondPage.waitForRequest(
+          (req) =>
+            req.method() === 'PATCH' && new URL(req.url()).pathname === '/rest/v1/sleep_logs',
+        )
+        await save(secondPage)
+        expect(new URL((await request).url()).searchParams.get('updated_at')).toBe('eq.' + before)
+      } else await save(secondPage)
+      await expect(secondPage.getByText(/다른 기기에서 이 기록을 변경했어요/)).toBeVisible()
+      await expect(memo(secondPage)).toHaveValue('아직 저장하지 않은 메모')
+      await secondPage.getByRole('button', { name: '최신 기록 불러오기' }).click()
+      await secondPage
+        .getByRole('alertdialog')
+        .getByRole('button', { name: '불러오기', exact: true })
+        .click()
+      await expect(memo(secondPage)).toHaveValue('먼저 저장한 메모')
+    }
+  } finally {
+    await other.close()
+    const meals = await db.from('meal_entries').select('id').eq('child_id', second).throwOnError()
+    for (const meal of meals.data) await db.rpc('delete_meal_entry', { id: meal.id }).throwOnError()
+    await db.from('sleep_logs').delete().eq('child_id', second).throwOnError()
+    await db.from('foods').delete().eq('child_id', second).throwOnError()
+    await db.from('children').delete().eq('id', second).throwOnError()
+  }
+})

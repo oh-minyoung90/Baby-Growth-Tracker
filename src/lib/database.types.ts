@@ -781,11 +781,25 @@ export type Database = {
         Args: { date: string; id: string; meal_type: string }
         Returns: Json
       }
+      copy_meal_entry_versioned: {
+        Args: {
+          date: string
+          id: string
+          meal_type: string
+          p_child_id: string
+          p_expected_updated_at: string
+        }
+        Returns: Json
+      }
       delete_all_data: {
         Args: { expected_owner_id: string }
         Returns: undefined
       }
       delete_meal_entry: { Args: { id: string }; Returns: undefined }
+      delete_meal_entry_versioned: {
+        Args: { id: string; p_child_id: string; p_expected_updated_at: string }
+        Returns: undefined
+      }
       export_backup: { Args: Record<PropertyKey, never>; Returns: Json }
       food_meal_counts: {
         Args: Record<PropertyKey, never>
@@ -808,6 +822,17 @@ export type Database = {
       }
       move_meal_entry: {
         Args: { date: string; id: string; meal_type: string; uncheck: boolean }
+        Returns: Json
+      }
+      move_meal_entry_versioned: {
+        Args: {
+          date: string
+          id: string
+          meal_type: string
+          p_child_id: string
+          p_expected_updated_at: string
+          uncheck: boolean
+        }
         Returns: Json
       }
       owns_recipe_photo_path: { Args: { path: string }; Returns: boolean }
@@ -923,6 +948,14 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      require_meal_version: {
+        Args: {
+          p_child_id: string
+          p_expected_updated_at: string
+          p_id: string
+        }
+        Returns: undefined
+      }
       save_meal_entry: {
         Args: {
           date?: string
@@ -962,6 +995,22 @@ export type Database = {
           menu_name?: string
           p_child_id: string
           recipes?: Json
+        }
+        Returns: Json
+      }
+      save_meal_for_child_versioned: {
+        Args: {
+          date: string
+          eaten: boolean
+          foods: Json
+          id: string
+          intake?: string
+          meal_type: string
+          memo?: string
+          menu_name?: string
+          p_child_id: string
+          p_expected_updated_at: string
+          recipes: Json
         }
         Returns: Json
       }
@@ -1023,6 +1072,15 @@ export type Database = {
       }
       set_meal_eaten: { Args: { eaten: boolean; id: string }; Returns: Json }
       set_meal_status: { Args: { id: string; status: string }; Returns: Json }
+      set_meal_status_versioned: {
+        Args: {
+          id: string
+          p_child_id: string
+          p_expected_updated_at: string
+          status: string
+        }
+        Returns: Json
+      }
       single_child_id: { Args: Record<PropertyKey, never>; Returns: string }
       update_food: {
         Args: {
