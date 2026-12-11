@@ -802,6 +802,10 @@ export type Database = {
         }[]
       }
       import_backup: { Args: { payload: Json }; Returns: undefined }
+      import_single_child_backup: {
+        Args: { payload: Json }
+        Returns: undefined
+      }
       move_meal_entry: {
         Args: { date: string; id: string; meal_type: string; uncheck: boolean }
         Returns: Json
@@ -845,6 +849,30 @@ export type Database = {
       register_first_child: {
         Args: {
           p_birth_date: string
+          p_nickname: string
+          p_profile_photo?: string
+        }
+        Returns: {
+          birth_date: string
+          created_at: string
+          id: string
+          nickname: string
+          owner_id: string
+          profile_photo: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "children"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      register_sibling: {
+        Args: {
+          p_birth_date: string
+          p_existing_child: string
+          p_id: string
           p_nickname: string
           p_profile_photo?: string
         }

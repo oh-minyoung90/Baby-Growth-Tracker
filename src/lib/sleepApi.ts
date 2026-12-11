@@ -1,3 +1,4 @@
+import { currentChildId } from './childSelection'
 import type { PostgrestError } from '@supabase/supabase-js'
 import type { Json, Tables } from '@/lib/database.types'
 import { dateErrorReason, violatedCheck } from '@/lib/dbErrors'
@@ -94,6 +95,7 @@ export async function fetchSleepLogs(): Promise<SleepLog[]> {
   const { data, error } = await supabase
     .from('sleep_logs')
     .select(COLUMNS)
+    .eq('child_id', currentChildId())
     .order('date', { ascending: false })
   if (error) throw error
   return data.map(toSleepLog)
@@ -103,7 +105,7 @@ export async function fetchSleepLogs(): Promise<SleepLog[]> {
 export async function createSleepLog(input: SleepLogInput): Promise<SleepLog> {
   const { data, error } = await supabase
     .from('sleep_logs')
-    .insert(toRow(input))
+    .insert({ ...toRow(input), child_id: currentChildId() })
     .select(COLUMNS)
     .single()
   if (error) throw toSaveError(error, input)
@@ -114,6 +116,7 @@ export async function updateSleepLog(id: string, input: SleepLogInput): Promise<
   const { data, error } = await supabase
     .from('sleep_logs')
     .update(toRow(input))
+    .eq('child_id', currentChildId())
     .eq('id', id)
     .select(COLUMNS)
     .single()
@@ -122,6 +125,10 @@ export async function updateSleepLog(id: string, input: SleepLogInput): Promise<
 }
 
 export async function deleteSleepLog(id: string): Promise<void> {
-  const { error } = await supabase.from('sleep_logs').delete().eq('id', id)
+  const { error } = await supabase
+    .from('sleep_logs')
+    .delete()
+    .eq('child_id', currentChildId())
+    .eq('id', id)
   if (error) throw error
 }

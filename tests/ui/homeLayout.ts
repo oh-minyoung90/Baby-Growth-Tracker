@@ -8,7 +8,7 @@ const sections = ['오늘의 식단', '오늘의 기록', '오늘의 수면', '�
 export async function prepareHomePage(page: Page, empty = false, partialMeals = false) {
   await page.clock.setFixedTime(new Date('2026-11-18T09:00:00+09:00'))
   await prepareFixturePage(page, '/', {
-    '/rest/v1/children': fixtureChild,
+    '/rest/v1/children': [fixtureChild],
     '/rest/v1/preparation_tasks': [],
     '/rest/v1/shopping_items': empty
       ? []

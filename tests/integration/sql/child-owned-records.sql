@@ -1,7 +1,5 @@
--- Dev regression. All fixtures and the temporary schema change are rolled back.
+-- Dev regression. All fixtures are rolled back.
 begin;
--- Temporarily lift the one-child gate to exercise independent sibling records.
-alter table public.children drop constraint children_owner_id_key;
 do $$
 declare
   parent uuid := gen_random_uuid();
@@ -32,8 +30,17 @@ begin
   perform public.import_backup(backup);
   if public.export_backup()->'data' <> backup->'data' then raise exception 'backup round trip'; end if;
 
-  insert into public.children(owner_id,nickname,birth_date) values
-    (parent,'둘째','2021-01-01') returning id into second_id;
+  second_id := gen_random_uuid();
+  perform public.register_sibling(second_id,first_id,'둘째','2021-01-01');
+  perform public.register_sibling(second_id,first_id,'둘째','2021-01-01');
+  if (select count(*) from public.children where owner_id=parent) <> 2 then
+    raise exception 'unexpected family size after retry';
+  end if;
+  begin
+    perform public.import_backup(backup);
+    raise exception 'legacy restore replaced siblings';
+  exception when invalid_parameter_value then null;
+  end;
   insert into public.children(owner_id,nickname,birth_date) values
     (outsider,'별도 가족','2021-01-01') returning id into foreign_child;
   begin
@@ -48,7 +55,6 @@ begin
     raise exception 'wrong owner accepted';
   exception when foreign_key_violation then null;
   end;
-  perform public.seed_default_foods_for_child(second_id);
   if public.seed_default_foods_for_child(second_id) <> 0 then raise exception 'duplicate seed'; end if;
   select id into other_food from public.add_food_for_child(first_id,'검증음식','etc');
   meal_id := (public.save_meal_for_child(first_id, date=>'2025-01-01', meal_type=>'breakfast', eaten=>true,

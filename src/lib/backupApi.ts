@@ -22,6 +22,7 @@ export async function exportBackup(): Promise<Backup> {
 export async function importBackup(payload: Backup): Promise<void> {
   const checked = validateBackup(payload)
   const { error } = await supabase.rpc('import_backup', { payload: checked as unknown as Json })
+  if (error?.message === 'backup_multiple_children') throw new BackupError('multiChild')
   if (error)
     throw new BackupError(
       error.message === 'backup_newer_version'

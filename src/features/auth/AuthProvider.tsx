@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { clearBoundChild } from '@/lib/childSelection'
 import { supabase } from '@/lib/supabase'
 import { AuthContext, type AuthState } from '@/lib/auth'
 
@@ -10,8 +11,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true
+    let owner: string | undefined
+    let receivedEvent = false
     supabase.auth.getSession().then(({ data }) => {
-      if (!active) return
+      if (!active || receivedEvent) return
+      owner = data.session?.user.id
       setState(
         data.session
           ? { status: 'signedIn', session: data.session }
@@ -21,7 +25,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       // 로그아웃하면 이전 계정의 데이터가 화면에 남지 않도록 캐시를 비운다
-      if (event === 'SIGNED_OUT') queryClient.clear()
+      receivedEvent = true
+      if (event === 'SIGNED_OUT' || (owner && owner !== session?.user.id)) {
+        queryClient.clear()
+        clearBoundChild()
+      }
+      owner = session?.user.id
       setState(session ? { status: 'signedIn', session } : { status: 'signedOut', session: null })
     })
 

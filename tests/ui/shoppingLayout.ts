@@ -27,7 +27,7 @@ export async function exerciseShoppingLayout(page: Page) {
     },
   ]
   await prepareFixturePage(page, '/shopping?tab=frequent', {
-    '/rest/v1/children': fixtureChild,
+    '/rest/v1/children': [fixtureChild],
     '/rest/v1/preparation_tasks': [],
     '/rest/v1/shopping_items': items,
   })

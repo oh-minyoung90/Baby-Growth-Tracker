@@ -5,8 +5,10 @@ import {
   type Backup,
   type BackupTable,
 } from './backupSchema'
-export type BackupErrorReason = 'format' | 'newerVersion' | 'size' | 'invalid' | 'network'
+export type BackupErrorReason =
+  'multiChild' | 'format' | 'newerVersion' | 'size' | 'invalid' | 'network'
 export const BACKUP_MESSAGES: Record<BackupErrorReason, string> = {
+  multiChild: '여러 아이의 백업과 복원은 준비 중이에요.',
   format: 'JSON 형식의 백업 파일을 선택해 주세요',
   newerVersion: '현재 앱보다 높은 버전의 백업이에요. 앱을 업데이트한 뒤 다시 시도해 주세요',
   size: '백업은 10MB 이하, 기록은 20,000개 이하인 파일을 선택해 주세요',
@@ -84,7 +86,8 @@ export function validateBackup(value: unknown): Backup {
   const tables = Object.keys(BACKUP_LABELS) as BackupTable[]
   const total = tables.reduce((sum, table) => sum + payload.data[table].length, 0)
   if (total > BACKUP_MAX_ROWS) throw new BackupError('size')
-  if (payload.data.children.length > 1 || (!payload.data.children.length && total > 0))
+  if (payload.data.children.length > 1) throw new BackupError('multiChild')
+  if (!payload.data.children.length && total > 0)
     throw new BackupError('invalid', '아이 정보가 없거나 여러 개예요. 백업 파일을 확인해 주세요')
   const ids = Object.fromEntries(
     tables.map((table) => [table, new Set(payload.data[table].map((row) => row.id))]),

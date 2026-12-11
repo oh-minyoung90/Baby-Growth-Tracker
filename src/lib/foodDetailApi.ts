@@ -1,3 +1,4 @@
+import { currentChildId } from './childSelection'
 import type { Tables } from './database.types'
 import { isMealIntake, isMealType, type MealIntake, type MealType } from './mealTypes'
 import { supabase } from './supabase'
@@ -36,7 +37,9 @@ function pageOf<T>(rows: T[], offset: number): FoodDetailPage<T> {
 
 /** DB에서 집계해 목록 조회의 행 수 제한을 받지 않는다. */
 export async function fetchFoodMealCounts(): Promise<Record<string, number>> {
-  const { data, error } = await supabase.rpc('food_meal_counts')
+  const { data, error } = await supabase.rpc('food_meal_counts_for_child', {
+    p_child_id: currentChildId(),
+  })
   if (error) throw error
   return Object.fromEntries(data.map((row) => [row.food_id, row.eaten_count]))
 }
@@ -49,6 +52,7 @@ export async function fetchFoodEatenMeals(
   const { data, error } = await supabase
     .from('meal_entries')
     .select('id, date, meal_type, intake, meal_entry_foods!inner(food_id)')
+    .eq('child_id', currentChildId())
     .eq('eaten', true)
     .eq('meal_entry_foods.food_id', foodId)
     .order('date', { ascending: false })

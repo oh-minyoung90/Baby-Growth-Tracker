@@ -50,10 +50,11 @@ describe('children: 본인 데이터', () => {
     expect(data?.owner_id).toBe(a.userId)
   })
 
-  it('계정당 아이 정보는 1건만 저장된다 (FR-CHILD-04)', async () => {
-    const { error } = await a.client
-      .from('children')
-      .insert({ nickname: '두번째', birth_date: '2026-02-01' })
+  it('두 번째 첫 등록 요청은 기존 프로필을 유지한다', async () => {
+    const { error } = await a.client.rpc('register_first_child', {
+      p_nickname: '두번째',
+      p_birth_date: '2026-02-01',
+    })
     expect(error?.code).toBe('23505') // unique 위반
   })
 

@@ -1,3 +1,4 @@
+import { currentChildId } from './childSelection'
 import type { PostgrestError, QueryData } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { Json } from './database.types'
@@ -57,6 +58,7 @@ const selectMeals = () =>
     .select(
       'id, date, meal_type, eaten, intake, memo, menu_name, meal_entry_foods(food_id, food_name, position), meal_entry_recipes(recipe_id, recipe_name, position)',
     )
+    .eq('child_id', currentChildId())
 type MealRow = QueryData<ReturnType<typeof selectMeals>>[number]
 function toMeal(row: MealRow): MealEntry {
   if (!isMealType(row.meal_type)) throw new Error('식단의 끼니 값이 올바르지 않습니다')
@@ -107,7 +109,8 @@ function toSaveError(error: PostgrestError): MealSaveError {
 
 /** 칸 저장과 상태 재계산은 T-40 RPC 한 번으로 처리한다. 빈 메모·ID도 명시적으로 보낸다. */
 export async function saveMealEntry(input: MealInput, id?: string): Promise<MealSaveResult> {
-  const { data, error } = await supabase.rpc('save_meal_entry_with_menu', {
+  const { data, error } = await supabase.rpc('save_meal_for_child', {
+    p_child_id: currentChildId(),
     id,
     date: input.date,
     meal_type: input.type,

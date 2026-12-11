@@ -5,7 +5,7 @@ import { fixtureChild, prepareFixturePage } from './fixture.ts'
 /** 실제 폼·라우트를 사용하고 인증·DB 응답만 가명 데이터로 대체한다. */
 export async function prepareSleepPage(page: Page) {
   await prepareFixturePage(page, '/sleep/new?date=2026-11-15', {
-    '/rest/v1/children': fixtureChild,
+    '/rest/v1/children': [fixtureChild],
     '/rest/v1/sleep_logs': [],
   })
   await page.getByLabel('잠든 시간', { exact: true }).waitFor()
@@ -78,7 +78,7 @@ export async function exerciseSleepLayout(page: Page) {
 
 export async function exerciseSleepDefaultsLayout(page: Page) {
   await prepareFixturePage(page, '/settings/sleep-defaults', {
-    '/rest/v1/children': fixtureChild,
+    '/rest/v1/children': [fixtureChild],
     '/rest/v1/sleep_logs': [],
   })
   await page.getByLabel('잠든 시간', { exact: true }).fill('22:30')

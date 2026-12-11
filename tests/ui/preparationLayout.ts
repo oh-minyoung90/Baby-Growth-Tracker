@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { fixtureChild, prepareFixturePage } from './fixture.ts'
 export async function exercisePreparationLayout(page: Page) {
   await prepareFixturePage(page, '/preparation', {
-    '/rest/v1/children': fixtureChild,
+    '/rest/v1/children': [fixtureChild],
     '/rest/v1/preparation_tasks': [
       {
         id: 'task-fixture',

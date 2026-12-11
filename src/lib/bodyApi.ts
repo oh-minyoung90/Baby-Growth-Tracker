@@ -1,3 +1,4 @@
+import { currentChildId } from './childSelection'
 import type { PostgrestError } from '@supabase/supabase-js'
 import type { Tables } from '@/lib/database.types'
 import { dateErrorReason, violatedCheck } from '@/lib/dbErrors'
@@ -80,6 +81,7 @@ export async function fetchBodyMeasures(): Promise<BodyMeasure[]> {
   const { data, error } = await supabase
     .from('body_measures')
     .select(COLUMNS)
+    .eq('child_id', currentChildId())
     .order('date', { ascending: false })
     .order('created_at', { ascending: false })
   if (error) throw error
@@ -90,7 +92,7 @@ export async function fetchBodyMeasures(): Promise<BodyMeasure[]> {
 export async function createBodyMeasure(input: BodyMeasureInput): Promise<BodyMeasure> {
   const { data, error } = await supabase
     .from('body_measures')
-    .insert(toRow(input))
+    .insert({ ...toRow(input), child_id: currentChildId() })
     .select(COLUMNS)
     .single()
   if (error) throw toSaveError(error, input)
@@ -101,6 +103,7 @@ export async function updateBodyMeasure(id: string, input: BodyMeasureInput): Pr
   const { data, error } = await supabase
     .from('body_measures')
     .update(toRow(input))
+    .eq('child_id', currentChildId())
     .eq('id', id)
     .select(COLUMNS)
     .single()
@@ -109,6 +112,10 @@ export async function updateBodyMeasure(id: string, input: BodyMeasureInput): Pr
 }
 
 export async function deleteBodyMeasure(id: string): Promise<void> {
-  const { error } = await supabase.from('body_measures').delete().eq('id', id)
+  const { error } = await supabase
+    .from('body_measures')
+    .delete()
+    .eq('child_id', currentChildId())
+    .eq('id', id)
   if (error) throw error
 }

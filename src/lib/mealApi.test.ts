@@ -16,6 +16,7 @@ const mock = vi.hoisted(() => ({
   from: vi.fn(),
   result: { data: [] as unknown[], error: null as null | { code: string; message: string } },
 }))
+vi.mock('./childSelection', () => ({ currentChildId: () => 'child-a' }))
 vi.mock('./supabase', () => ({ supabase: { from: mock.from, rpc: mock.rpc } }))
 const chain = {
   select: vi.fn(),
@@ -103,7 +104,8 @@ describe('식단 API (T-42·T-43)', () => {
       id: 'm1',
       firstTriedFoods: [{ id: 'f1', name: '쌀' }],
     })
-    expect(mock.rpc).toHaveBeenCalledWith('save_meal_entry_with_menu', {
+    expect(mock.rpc).toHaveBeenCalledWith('save_meal_for_child', {
+      p_child_id: 'child-a',
       id: 'm1',
       date: '2026-11-11',
       meal_type: 'lunch',

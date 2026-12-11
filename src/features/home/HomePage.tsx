@@ -28,6 +28,7 @@ import { useMealDay } from '@/lib/useMeals'
 import { MEAL_TYPES, getMealStatus, mealItemNames } from '@/lib/mealTypes'
 import type { MealEntry } from '@/lib/mealApi'
 import { useSleepLogs } from '@/lib/useSleepLogs'
+import { ChildPicker } from './ChildPicker'
 import { ShoppingCard } from './ShoppingCard'
 import { HomeCard as Card } from './HomeCard'
 import { cn } from '@/lib/utils'
@@ -88,7 +89,7 @@ export function HomePage() {
                 <Camera className="size-3" aria-hidden />
               </span>
             </Link>
-            <h1 className="max-w-full text-[17px] font-bold break-all">{child.nickname}</h1>
+            <ChildPicker child={child} />
             {age && <p className="mt-[5px] text-sm font-bold">{age}</p>}
             <time dateTime={child.birthDate} className="mt-1 text-xs text-muted-foreground">
               ({child.birthDate.replaceAll('-', '.')})

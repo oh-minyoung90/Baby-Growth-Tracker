@@ -43,11 +43,14 @@ export function ChildForm({
   mode,
   initial,
   onSaved,
+  existingId,
 }: {
   onSaved: (child: Child) => void
-} & ({ mode: 'create'; initial?: never } | { mode: 'edit'; initial: Child })) {
+  existingId?: string
+} & ({ mode: 'create' | 'sibling'; initial?: never } | { mode: 'edit'; initial: Child })) {
   // 첫 등록이면 기본 음식 목록도 함께 추가한다 (FR-FOOD-07)
-  const save = useSaveChild(initial?.id)
+  const [requestId] = useState(() => (mode === 'sibling' ? crypto.randomUUID() : undefined))
+  const save = useSaveChild(initial?.id ?? existingId, requestId)
   const [confirmInput, setConfirmInput] = useState<ChildInput | null>(null)
   const [networkError, setNetworkError] = useState(false)
   const pickerRef = useRef<HTMLInputElement>(null)

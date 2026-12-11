@@ -1,3 +1,4 @@
+import { currentChildId } from './childSelection'
 import type { PostgrestError } from '@supabase/supabase-js'
 import { todayString } from '@/domain/date'
 import type { Tables } from '@/lib/database.types'
@@ -167,14 +168,18 @@ function toArgs(input: FoodInput) {
 
 /** 내 음식 전체, 이름 가나다순. RLS로 본인 것만 조회된다 */
 export async function fetchFoods(): Promise<Food[]> {
-  const { data, error } = await supabase.from('foods').select(COLUMNS)
+  const { data, error } = await supabase
+    .from('foods')
+    .select(COLUMNS)
+    .eq('child_id', currentChildId())
   if (error) throw error
   return data.map(toFood).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
 }
 
 /** 새 음식 (FR-FOOD-04~05). 화면에서 직접 추가할 수 없어 DB 함수로 추가한다 (D10) */
 export async function createFood(input: FoodInput): Promise<Food> {
-  const { data, error } = await supabase.rpc('add_food', {
+  const { data, error } = await supabase.rpc('add_food_for_child', {
+    p_child_id: currentChildId(),
     ...toArgs(input),
     already_tried: input.alreadyTried ?? false,
   })
@@ -195,7 +200,11 @@ export async function updateFood(id: string, input: FoodInput): Promise<Food> {
 
 /** 음식 삭제. 식단과 레시피에 적힌 이름은 남는다 (FR-FOOD-08, T-39·T-47) */
 export async function deleteFood(id: string): Promise<void> {
-  const { error } = await supabase.from('foods').delete().eq('id', id)
+  const { error } = await supabase
+    .from('foods')
+    .delete()
+    .eq('child_id', currentChildId())
+    .eq('id', id)
   if (error) throw error
 }
 
@@ -246,14 +255,21 @@ export async function clearCautionTag(id: string, reason: string | null): Promis
 
 /** 기본 음식 목록(부록 B)을 아직 안 먹어봄으로 추가한다. 같은 이름은 건너뛰고, 추가한 수를 돌려준다 (FR-FOOD-07) */
 export async function seedDefaultFoods(): Promise<number> {
-  const { data, error } = await supabase.rpc('seed_default_foods')
+  const { data, error } = await supabase.rpc('seed_default_foods_for_child', {
+    p_child_id: currentChildId(),
+  })
   if (error) throw error
   return data
 }
 
 /** 상세 주소로 직접 진입할 때도 RLS가 적용된 한 건만 읽는다. */
 export async function fetchFood(id: string): Promise<Food | null> {
-  const { data, error } = await supabase.from('foods').select(COLUMNS).eq('id', id).maybeSingle()
+  const { data, error } = await supabase
+    .from('foods')
+    .select(COLUMNS)
+    .eq('child_id', currentChildId())
+    .eq('id', id)
+    .maybeSingle()
   if (error) throw error
   return data ? toFood(data) : null
 }
@@ -266,6 +282,7 @@ export async function setFoodPreference(
   const { data, error } = await supabase
     .from('foods')
     .update({ preference })
+    .eq('child_id', currentChildId())
     .eq('id', id)
     .eq('status', 'tried')
     .select(COLUMNS)

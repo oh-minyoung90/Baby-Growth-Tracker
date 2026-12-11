@@ -1,7 +1,8 @@
+import { bindChild, boundChild, openChildHome, preferredChild } from './childSelection'
 import type { Tables } from './database.types'
 import { supabase } from '@/lib/supabase'
 
-/** 아이 정보 (F-01). 계정당 1건 (FR-CHILD-04) */
+/** 아이 정보 (F-01). 보호자 계정에 속한 프로필 (FR-CHILD-04) */
 export interface Child {
   id: string
   nickname: string
@@ -41,11 +42,42 @@ function childSaveError(code: string): ChildSaveError {
   return new ChildSaveError('network')
 }
 
-/** 로그인한 사용자의 아이 정보. 없으면 null (RLS로 본인 것만 조회된다) */
-export async function fetchMyChild(): Promise<Child | null> {
-  const { data, error } = await supabase.from('children').select('*').maybeSingle()
+export async function fetchChildren(signal?: AbortSignal): Promise<Child[]> {
+  const query = supabase.from('children').select('*').order('created_at').order('id')
+  const { data, error } = await (signal ? query.abortSignal(signal) : query)
   if (error) throw error
-  return data && toChild(data)
+  return data.map(toChild)
+}
+
+export async function fetchMyChild(owner: string, signal?: AbortSignal): Promise<Child | null> {
+  const url = new URL(window.location.href)
+  const linked = url.pathname === '/' ? url.searchParams.get('child') : null
+  const wanted = linked || preferredChild(owner)
+  const children = await fetchChildren(signal)
+  signal?.throwIfAborted()
+  const child = children.find((item) => item.id === wanted) ?? children[0]
+  if (child && boundChild(owner) && boundChild(owner) !== child.id) {
+    openChildHome(owner, child.id)
+    return null
+  }
+  if (child) bindChild(owner, child.id)
+  if (linked) {
+    url.searchParams.delete('child')
+    window.history.replaceState(window.history.state, '', url)
+  }
+  return child ?? null
+}
+
+export async function registerSibling(existingId: string, id: string, input: ChildInput) {
+  const { data, error } = await supabase.rpc('register_sibling', {
+    p_existing_child: existingId,
+    p_id: id,
+    p_nickname: input.nickname.trim(),
+    p_birth_date: input.birthDate,
+    p_profile_photo: input.profilePhoto ?? undefined,
+  })
+  if (error) throw childSaveError(error.code)
+  return toChild(data)
 }
 
 /** 아이와 기본 음식을 한 트랜잭션으로 등록한다. 기존 아이는 수정하지 않는다. */

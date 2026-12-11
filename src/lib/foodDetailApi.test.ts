@@ -7,6 +7,7 @@ const mock = vi.hoisted(() => ({
   rows: [] as unknown[],
   error: null as null | Error,
 }))
+vi.mock('./childSelection', () => ({ currentChildId: () => 'child-a' }))
 vi.mock('./supabase', () => ({ supabase: { from: mock.from, rpc: mock.rpc } }))
 const chain = {
   select: vi.fn(),
@@ -48,7 +49,9 @@ const row = {
 describe('음식 상세 API', () => {
   it('먹음 횟수는 집계 RPC 결과로 받고 1,000건보다 큰 값도 보존한다', async () => {
     expect(await fetchFoodMealCounts()).toEqual({ f1: 1234 })
-    expect(mock.rpc).toHaveBeenCalledExactlyOnceWith('food_meal_counts')
+    expect(mock.rpc).toHaveBeenCalledExactlyOnceWith('food_meal_counts_for_child', {
+      p_child_id: 'child-a',
+    })
   })
   it('먹음 식단은 직접 음식 ID로 제한하고 최신순·20개씩 다음 페이지를 조회한다', async () => {
     mock.rows = Array.from({ length: 21 }, (_, i) => ({

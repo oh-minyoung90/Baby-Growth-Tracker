@@ -94,6 +94,10 @@ export async function preserve(data: Data) {
     backup: await exported(data),
     files: [],
   }
+  if (saved.backup.data.children.length > 1)
+    throw new Error(
+      '여러 아이가 있는 계정은 기존 백업 형식으로 복원할 수 없어 테스트를 시작하지 않았습니다.',
+    )
   const rows = Object.values(saved.backup.data).reduce((sum, items) => sum + items.length, 0)
   if (rows > 20_000 || Buffer.byteLength(JSON.stringify(saved.backup)) > 10 * 1024 * 1024)
     throw new Error('기존 테스트 기록이 복원 한도를 넘어 실행하지 않았습니다.')

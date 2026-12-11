@@ -1,3 +1,4 @@
+import { currentChildId } from './childSelection'
 import type { PostgrestError } from '@supabase/supabase-js'
 import type { Tables } from '@/lib/database.types'
 import { dateErrorReason, violatedCheck } from '@/lib/dbErrors'
@@ -60,6 +61,7 @@ export async function fetchMilestones(): Promise<Milestone[]> {
   const { data, error } = await supabase
     .from('milestones')
     .select(COLUMNS)
+    .eq('child_id', currentChildId())
     .order('date', { ascending: false })
     .order('created_at', { ascending: false })
   if (error) throw error
@@ -71,6 +73,7 @@ export async function fetchMilestone(id: string): Promise<Milestone | null> {
   const { data, error } = await supabase
     .from('milestones')
     .select(COLUMNS)
+    .eq('child_id', currentChildId())
     .eq('id', id)
     .maybeSingle()
   if (error) throw error
@@ -79,7 +82,11 @@ export async function fetchMilestone(id: string): Promise<Milestone | null> {
 
 /** 새 발달 기록. owner_id는 DB 기본값(로그인한 사용자)으로 채워진다 */
 export async function createMilestone(input: MilestoneInput): Promise<Milestone> {
-  const { data, error } = await supabase.from('milestones').insert(input).select(COLUMNS).single()
+  const { data, error } = await supabase
+    .from('milestones')
+    .insert({ ...input, child_id: currentChildId() })
+    .select(COLUMNS)
+    .single()
   if (error) throw toSaveError(error, input)
   return toMilestone(data)
 }
@@ -88,6 +95,7 @@ export async function updateMilestone(id: string, input: MilestoneInput): Promis
   const { data, error } = await supabase
     .from('milestones')
     .update(input)
+    .eq('child_id', currentChildId())
     .eq('id', id)
     .select(COLUMNS)
     .single()
@@ -96,6 +104,10 @@ export async function updateMilestone(id: string, input: MilestoneInput): Promis
 }
 
 export async function deleteMilestone(id: string): Promise<void> {
-  const { error } = await supabase.from('milestones').delete().eq('id', id)
+  const { error } = await supabase
+    .from('milestones')
+    .delete()
+    .eq('child_id', currentChildId())
+    .eq('id', id)
   if (error) throw error
 }

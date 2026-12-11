@@ -48,11 +48,17 @@ export async function ensureChild(
   userId: string,
   birthDate = '2026-01-08',
 ): Promise<void> {
-  const { error } = await client
+  const lookup = await client
     .from('children')
-    .upsert(
-      { owner_id: userId, nickname: '테스트아기', birth_date: birthDate },
-      { onConflict: 'owner_id' },
-    )
+    .select('id')
+    .eq('owner_id', userId)
+    .order('created_at')
+    .limit(1)
+    .maybeSingle()
+  if (lookup.error) throw lookup.error
+  const profile = { nickname: '테스트아기', birth_date: birthDate }
+  const { error } = lookup.data
+    ? await client.from('children').update(profile).eq('id', lookup.data.id)
+    : await client.from('children').insert(profile)
   if (error) throw error
 }
