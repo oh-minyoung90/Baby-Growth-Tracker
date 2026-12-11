@@ -72,6 +72,15 @@ describe('이메일 단계', () => {
 })
 
 describe('코드 단계', () => {
+  it('메일에서 복사한 코드 앞뒤에 공백이 있어도 여섯 자리 모두 붙여넣는다', async () => {
+    const user = setup()
+    await goToCodeStep(user)
+    const input = screen.getByLabelText('인증 코드 6자리')
+    await user.click(input)
+    await user.paste(' 731254 ')
+    expect(input).toHaveValue('731254')
+  })
+
   it('숫자만 6자리까지 입력된다', async () => {
     const user = setup()
     await goToCodeStep(user)

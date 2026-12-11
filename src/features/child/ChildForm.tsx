@@ -16,6 +16,7 @@ import { isValidDateString, todayString } from '@/domain/date'
 import { withTopicParticle } from '@/domain/josa'
 import { ChildSaveError, type Child, type ChildInput } from '@/lib/childApi'
 import { notifyDone } from '@/lib/notify'
+import { randomId } from '@/lib/randomId'
 import { useSaveChild } from '@/lib/useChild'
 import { cn } from '@/lib/utils'
 import { DATE_MESSAGES, recordDate, requiredText } from '@/lib/validation'
@@ -49,7 +50,7 @@ export function ChildForm({
   existingId?: string
 } & ({ mode: 'create' | 'sibling'; initial?: never } | { mode: 'edit'; initial: Child })) {
   // 첫 등록이면 기본 음식 목록도 함께 추가한다 (FR-FOOD-07)
-  const [requestId] = useState(() => (mode === 'sibling' ? crypto.randomUUID() : undefined))
+  const [requestId] = useState(() => (mode === 'sibling' ? randomId() : undefined))
   const save = useSaveChild(initial?.id ?? existingId, requestId)
   const [confirmInput, setConfirmInput] = useState<ChildInput | null>(null)
   const [networkError, setNetworkError] = useState(false)

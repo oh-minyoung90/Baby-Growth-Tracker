@@ -246,6 +246,14 @@ function CodeStep({
               {...field}
               // 숫자만 남기고 6자리까지만 받는다
               onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              onPaste={(event) => {
+                // maxlength가 공백까지 세기 전에 메일에서 복사한 코드 6자리를 채운다.
+                const code = event.clipboardData.getData('text').replace(/\D/g, '')
+                if (code.length === 6) {
+                  event.preventDefault()
+                  field.onChange(code)
+                }
+              }}
             />
           )}
         />
