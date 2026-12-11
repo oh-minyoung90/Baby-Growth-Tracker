@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Control } from 'react-hook-form'
 import { useController } from 'react-hook-form'
 import { TriangleAlert } from 'lucide-react'
@@ -7,6 +7,8 @@ import { Field } from '@/components/form/Field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { recipeFoodResolver } from '@/lib/recipeFoods'
+import type { RecipeIngredient } from '@/lib/recipeApi'
 import type { Food } from '@/lib/foodApi'
 import type { RecipeFormOutput, RecipeFormValues } from './recipeSchema'
 import { ingredientKey, parseRecipeIngredients, parseRecipeSteps } from './recipeText'
@@ -15,15 +17,18 @@ type Props = { control: Control<RecipeFormValues, unknown, RecipeFormOutput> }
 export function RecipeIngredientsField({
   control,
   foods,
+  linkedIngredients,
   links,
   onLink,
 }: Props & {
   foods: readonly Food[]
+  linkedIngredients?: readonly RecipeIngredient[]
   links: Record<string, string | null>
   onLink: (key: string, id: string | null) => void
 }) {
   const { field, fieldState } = useController({ control, name: 'ingredientsText' })
   const items = parseRecipeIngredients(field.value)
+  const resolve = useMemo(() => recipeFoodResolver(foods), [foods])
   return (
     <section className="flex min-w-0 flex-col gap-3">
       <Field
@@ -56,6 +61,9 @@ export function RecipeIngredientsField({
           <ol aria-label="재료 미리보기" className="divide-y">
             {items.map((item, index) => {
               const key = ingredientKey(items, index)
+              const linkedName = linkedIngredients?.find(
+                (i) => i.foodId === links[key],
+              )?.linkedFoodName
               return (
                 <li key={key} className="flex min-w-0 gap-2 py-3">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-soft text-xs font-bold text-soft-text">
@@ -76,6 +84,8 @@ export function RecipeIngredientsField({
                       index={index}
                       name={item.name}
                       foods={foods}
+                      selected={resolve(links[key], linkedName)}
+                      linkedName={linkedName}
                       selectedId={links[key] ?? null}
                       onSelect={(id) => onLink(key, id)}
                     />
@@ -93,18 +103,21 @@ function IngredientLink({
   index,
   name,
   foods,
+  selected,
+  linkedName,
   selectedId,
   onSelect,
 }: {
   index: number
   name: string
   foods: readonly Food[]
+  selected?: Food
+  linkedName?: string
   selectedId: string | null
   onSelect: (id: string | null) => void
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState(name)
-  const selected = foods.find((food) => food.id === selectedId)
   const options = foods.filter((food) => food.name.includes(query.trim()))
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -117,7 +130,7 @@ function IngredientLink({
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {selectedId ? `연결: ${selected?.name ?? '기존 음식'}` : '음식 연결'}
+          {selectedId ? `연결: ${selected?.name ?? linkedName ?? '기존 음식'}` : '음식 연결'}
         </Button>
         {selected && (selected.status === 'caution' || selected.cautionTag) && (
           <Badge variant="caution">

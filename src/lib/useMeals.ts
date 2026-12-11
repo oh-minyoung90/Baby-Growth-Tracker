@@ -13,7 +13,7 @@ import {
   type MealInput,
 } from './mealApi'
 import type { MealStatus } from './mealTypes'
-import { RECIPES_QUERY_KEY } from './useRecipes'
+import { RECIPES_QUERY_KEY } from './recipeApi'
 import { FOODS_QUERY_KEY } from './useFoods'
 
 export { MEALS_QUERY_KEY } from './mealApi'

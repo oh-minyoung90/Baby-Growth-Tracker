@@ -165,6 +165,7 @@ export function RecipeForm({
           <RecipeIngredientsField
             control={control}
             foods={foods.data ?? []}
+            linkedIngredients={initial?.ingredients}
             links={ingredientLinks}
             onLink={(key, id) => setIngredientLinks((links) => ({ ...links, [key]: id }))}
           />

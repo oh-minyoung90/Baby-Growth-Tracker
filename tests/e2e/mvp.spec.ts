@@ -539,8 +539,9 @@ test('레시피 여러 줄·번호·사진 저장, 새 브라우저 유지, 재�
   await page.getByLabel('레시피 이름', { exact: true }).fill('검증 쌀죽 수정')
   await save(page)
   await expect(page.getByRole('heading', { name: '검증 쌀죽 수정', exact: true })).toBeVisible()
-  await page.goto(`/meals/recipes/${recipe.id}/edit`)
+  await page.getByRole('link', { name: '수정', exact: true }).click()
   await deleteRecord(page)
+  await expect(page).toHaveURL(/\/meals\/recipes$/)
   await expect.poll(async () => (await exported(data)).data.recipes.length).toBe(0)
 })
 

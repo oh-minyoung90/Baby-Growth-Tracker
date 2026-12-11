@@ -81,8 +81,9 @@ export async function fetchFoodStatusHistory(
   const { data, error } = await supabase
     .from('food_status_history')
     .select(
-      'id, changed_at, from_status, to_status, caution_tag, trigger, reason, meal_entry_id, reaction_date, symptom_note, check_note',
+      'foods!inner(child_id), id, changed_at, from_status, to_status, caution_tag, trigger, reason, meal_entry_id, reaction_date, symptom_note, check_note',
     )
+    .eq('foods.child_id', currentChildId())
     .eq('food_id', foodId)
     .order('changed_at', { ascending: false })
     .order('id', { ascending: false })
