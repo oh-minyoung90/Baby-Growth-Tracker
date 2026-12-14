@@ -110,3 +110,13 @@ export async function updateChild(id: string, input: ChildInput): Promise<Child>
   if (error) throw childSaveError(error.code)
   return toChild(data)
 }
+
+/** 확인한 계정의 해당 아이만 제거하고 남은 첫 아이의 ID를 받는다. */
+export async function deleteChildRecords(ownerId: string, childId: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('delete_child_records', {
+    expected_owner_id: ownerId,
+    target_child_id: childId,
+  })
+  if (error) throw error
+  return data
+}

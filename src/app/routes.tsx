@@ -20,6 +20,8 @@ import { TasksPage } from '@/features/preparation/TasksPage'
 import { TaskFormPage } from '@/features/preparation/TaskFormPage'
 import { ShoppingPage } from '@/features/shopping/ShoppingPage'
 import { ShoppingFormPage } from '@/features/shopping/ShoppingFormPage'
+import { AccountDeletionPage } from '@/features/settings/AccountDeletionPage'
+import { PrivacyPage } from '@/features/settings/PrivacyPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { SleepDefaultsPage } from '@/features/sleep/SleepDefaultsPage'
 import { SleepFormPage } from '@/features/sleep/SleepFormPage'
@@ -49,6 +51,8 @@ export const routes: RouteObject[] = [
   {
     errorElement: <RouteError />,
     children: [
+      { path: '/privacy', element: <PrivacyPage /> },
+      { path: '/account-deletion', element: <AccountDeletionPage /> },
       {
         element: <RedirectIfSignedIn />,
         children: [{ path: '/login', element: <LoginPage /> }],

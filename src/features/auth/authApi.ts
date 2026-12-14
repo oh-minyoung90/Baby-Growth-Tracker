@@ -23,17 +23,26 @@ function isNetworkError(error: unknown): boolean {
  * 이메일로 6자리 코드를 보낸다. 개발 프로젝트는 새 보호자의 가입도 허용한다.
  * 등록되지 않은 이메일도 성공처럼 처리한다: 어떤 이메일이 허용된 계정인지 드러내지 않기 위함 (FR-AUTH-02)
  */
-export async function sendLoginCode(email: string): Promise<SendCodeResult> {
+export async function sendLoginCode(
+  email: string,
+  mode: 'login' | 'withdrawal' = 'login',
+): Promise<SendCodeResult> {
+  const shouldCreateUser = mode === 'login' && allowsEmailSignup()
   try {
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { shouldCreateUser: allowsEmailSignup() },
+      options: { shouldCreateUser },
     })
     if (!error) return { ok: true }
     if (isNetworkError(error)) return { ok: false, reason: 'network' }
     if (isAuthApiError(error) && error.status === 429) return { ok: false, reason: 'rateLimited' }
     // 등록되지 않은 이메일(회원가입 차단)은 성공과 같은 화면을 보여 준다
-    if (!allowsEmailSignup() && isAuthApiError(error) && error.code === 'otp_disabled') {
+    if (
+      mode === 'login' &&
+      !shouldCreateUser &&
+      isAuthApiError(error) &&
+      error.code === 'otp_disabled'
+    ) {
       return { ok: true }
     }
     return { ok: false, reason: 'unknown' }

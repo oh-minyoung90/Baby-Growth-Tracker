@@ -2,6 +2,8 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import type { Session } from '@supabase/supabase-js'
+import { AuthContext } from '@/lib/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DeleteAllSection } from './DeleteAllSection'
 import { deleteAllData, DeleteAllDataError } from '@/lib/deleteAllDataApi'
@@ -33,7 +35,9 @@ function open() {
   )
   render(
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      <AuthContext value={{ status: 'signedIn', session: { user: { id: 'owner-1' } } as Session }}>
+        <RouterProvider router={router} />
+      </AuthContext>
     </QueryClientProvider>,
   )
   return { client, router, onBusy }

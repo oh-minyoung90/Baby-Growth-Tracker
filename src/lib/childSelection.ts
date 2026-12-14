@@ -31,12 +31,17 @@ export function currentChildId() {
   return active.id
 }
 
-export function openChildHome(owner: string, id: string) {
+export function setChildPreference(owner: string, id: string | null) {
   try {
-    localStorage.setItem(key(owner), id)
+    if (id) localStorage.setItem(key(owner), id)
+    else localStorage.removeItem(key(owner))
   } catch {
     // The link still selects the child for this visit when storage is unavailable.
   }
+}
+
+export function openChildHome(owner: string, id: string) {
+  setChildPreference(owner, id)
   // A fresh page also discards cached queries and any open form for the previous child.
   window.location.replace('/?child=' + encodeURIComponent(id))
 }

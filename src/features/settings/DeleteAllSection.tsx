@@ -17,11 +17,15 @@ import {
 } from '@/components/ui/alert-dialog'
 import { BackupError, downloadBackup, exportBackup } from '@/lib/backupApi'
 import { deleteAllData, DeleteAllDataError } from '@/lib/deleteAllDataApi'
+import { useAuth } from '@/lib/auth'
+import { clearBoundChild, setChildPreference } from '@/lib/childSelection'
 import { notifyDone } from '@/lib/notify'
 
 export function DeleteAllSection({ onBusyChange }: { onBusyChange?: (busy: boolean) => void }) {
   const client = useQueryClient(),
     navigate = useNavigate()
+  const ownerId = useAuth().session?.user.id
+  const [confirmedOwner, setConfirmedOwner] = useState<string>()
   const [open, setOpen] = useState(false),
     [keyword, setKeyword] = useState('')
   const [pending, setPending] = useState<'export' | 'delete' | null>(null)
@@ -57,18 +61,22 @@ export function DeleteAllSection({ onBusyChange }: { onBusyChange?: (busy: boole
       notifyDone('백업 파일을 내려받았어요')
     })
   const remove = () => {
-    if (keyword !== '삭제') return
+    if (keyword !== '삭제' || !confirmedOwner) return
     return run('delete', async () => {
-      await deleteAllData()
+      await deleteAllData(confirmedOwner)
       await client.cancelQueries()
       client.clear()
+      clearBoundChild()
+      setChildPreference(confirmedOwner, null)
       notifyDone('모든 기록과 사진을 삭제했어요')
       void navigate('/setup', { replace: true })
     })
   }
   const changeOpen = (value: boolean) => {
     if (busy.current) return
+    if (value && !ownerId) return
     setOpen(value)
+    setConfirmedOwner(value ? ownerId : undefined)
     setKeyword('')
     setFailure(null)
   }
@@ -80,8 +88,8 @@ export function DeleteAllSection({ onBusyChange }: { onBusyChange?: (busy: boole
       <div className="flex min-w-0 flex-col gap-3 rounded-card border border-danger/30 bg-surface p-4 md:p-5">
         <p className="font-bold">삭제 전에 데이터를 내보내 두세요</p>
         <p className="text-sm text-muted-foreground">
-          아이 정보와 모든 기록·사진이 삭제돼요. 로그인 계정은 남아요. JSON 백업에는 레시피 사진
-          파일이 포함되지 않으므로 삭제한 사진은 JSON만으로 복구할 수 없어요.
+          모든 아이의 정보와 기록·사진, 가족 공용 목록이 삭제돼요. 로그인 계정은 남아요. JSON
+          백업에는 레시피 사진 파일이 포함되지 않으므로 삭제한 사진은 JSON만으로 복구할 수 없어요.
         </p>
         {failure?.action === 'export' && (
           <ErrorBanner
@@ -125,8 +133,8 @@ export function DeleteAllSection({ onBusyChange }: { onBusyChange?: (busy: boole
             <AlertDialogHeader>
               <AlertDialogTitle>모든 기록과 사진을 삭제할까요?</AlertDialogTitle>
               <AlertDialogDescription>
-                아이 정보·성장·수면·음식·식단·레시피·사진이 모두 삭제돼요. 로그인 계정은 남으며,
-                삭제 후 아이 정보 등록 화면으로 이동해요.
+                모든 아이의 정보·성장·수면·음식·식단과 공용 레시피·준비 목록·사진이 삭제돼요. 로그인
+                계정은 남으며, 삭제 후 아이 정보 등록 화면으로 이동해요.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <label htmlFor="delete-confirm" className="text-sm font-bold">

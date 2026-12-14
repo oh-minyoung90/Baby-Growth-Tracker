@@ -1,4 +1,5 @@
 import { Navigate, useNavigate } from 'react-router'
+import { PrivacyLinks } from '@/features/settings/PrivacyLinks'
 import { Button } from '@/components/ui/button'
 import { signOut } from '@/lib/auth'
 import { ErrorBanner } from '@/components/ErrorBanner'
@@ -53,6 +54,7 @@ export function ChildSetupPage() {
         </p>
       </div>
       <ChildForm mode="create" onSaved={() => navigate('/', { replace: true })} />
+      <PrivacyLinks />
     </main>
   )
 }

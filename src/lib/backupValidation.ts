@@ -90,7 +90,7 @@ export function validateBackup(value: unknown): Backup {
   if (total > BACKUP_MAX_ROWS) throw new BackupError('size')
   if (payload.schema_version === 3 && payload.data.children.length > 1)
     throw new BackupError('multiChild')
-  if (!payload.data.children.length && total > 0)
+  if (payload.schema_version === 3 && !payload.data.children.length && total > 0)
     throw new BackupError('invalid', '아이 정보가 없어요. 백업 파일을 확인해 주세요')
   const ids = Object.fromEntries(
     tables.map((table) => [table, new Set(payload.data[table].map((row) => row.id))]),

@@ -795,6 +795,10 @@ export type Database = {
         Args: { expected_owner_id: string }
         Returns: undefined
       }
+      delete_child_records: {
+        Args: { expected_owner_id: string; target_child_id: string }
+        Returns: string
+      }
       delete_meal_entry: { Args: { id: string }; Returns: undefined }
       delete_meal_entry_versioned: {
         Args: { id: string; p_child_id: string; p_expected_updated_at: string }
@@ -952,6 +956,10 @@ export type Database = {
           p_expected_updated_at: string
           p_id: string
         }
+        Returns: undefined
+      }
+      require_withdrawal_otp: {
+        Args: { expected_owner_id: string }
         Returns: undefined
       }
       restore_confirmed_backup: {
@@ -1124,6 +1132,10 @@ export type Database = {
         }
       }
       valid_recipe_steps: { Args: { steps: Json }; Returns: boolean }
+      withdraw_account: {
+        Args: { expected_owner_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

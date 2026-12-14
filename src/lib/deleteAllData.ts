@@ -21,39 +21,48 @@ export class DeleteAllDataError extends Error {
 const PHOTO_NAME = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jpg$/
 export const DELETE_PHOTO_PAGE_SIZE = 100
 
+/** Retrying starts with files that still exist in the same owner's folder. */
+export async function removeRecipePhotos(supabase: SupabaseClient<Database>, uid: string) {
+  let previous: string | null = null,
+    complete = false
+  for (let page = 0; page < 1000; page++) {
+    const listed = await supabase.storage.from(RECIPE_PHOTO_BUCKET).list(uid, {
+      limit: DELETE_PHOTO_PAGE_SIZE,
+      offset: 0,
+      sortBy: { column: 'name', order: 'asc' },
+    })
+    if (listed.error || !listed.data) throw new DeleteAllDataError('photos')
+    if (listed.data.length === 0) {
+      complete = true
+      break
+    }
+    if (listed.data.some((item) => !item.id || !PHOTO_NAME.test(item.name)))
+      throw new DeleteAllDataError('photos')
+    const names = listed.data.map((item) => item.name),
+      fingerprint = [...names].sort().join('|')
+    if (fingerprint === previous) throw new DeleteAllDataError('photos')
+    const removed = await supabase.storage
+      .from(RECIPE_PHOTO_BUCKET)
+      .remove(names.map((name) => `${uid}/${name}`))
+    if (removed.error) throw new DeleteAllDataError('photos')
+    previous = fingerprint
+  }
+  if (!complete) throw new DeleteAllDataError('photos')
+}
+
 /** 항상 첫 페이지를 지워 offset 이동으로 파일을 건너뛰지 않는다. 실패·재실행도 같은 경로로 처리한다. */
-export async function deleteAllDataFor(supabase: SupabaseClient<Database>): Promise<void> {
+export async function deleteAllDataFor(
+  supabase: SupabaseClient<Database>,
+  expectedOwnerId?: string,
+): Promise<void> {
   let reason: DeleteAllErrorReason = 'auth'
   try {
     const { data, error } = await supabase.auth.getUser()
-    if (error || !data.user) throw new DeleteAllDataError('auth')
+    if (error || !data.user || (expectedOwnerId && data.user.id !== expectedOwnerId))
+      throw new DeleteAllDataError('auth')
     const uid = data.user.id
     reason = 'photos'
-    let previous: string | null = null,
-      complete = false
-    for (let page = 0; page < 1000; page++) {
-      const listed = await supabase.storage.from(RECIPE_PHOTO_BUCKET).list(uid, {
-        limit: DELETE_PHOTO_PAGE_SIZE,
-        offset: 0,
-        sortBy: { column: 'name', order: 'asc' },
-      })
-      if (listed.error || !listed.data) throw new DeleteAllDataError('photos')
-      if (listed.data.length === 0) {
-        complete = true
-        break
-      }
-      if (listed.data.some((item) => !item.id || !PHOTO_NAME.test(item.name)))
-        throw new DeleteAllDataError('photos')
-      const names = listed.data.map((item) => item.name),
-        fingerprint = [...names].sort().join('|')
-      if (fingerprint === previous) throw new DeleteAllDataError('photos')
-      const removed = await supabase.storage
-        .from(RECIPE_PHOTO_BUCKET)
-        .remove(names.map((name) => `${uid}/${name}`))
-      if (removed.error) throw new DeleteAllDataError('photos')
-      previous = fingerprint
-    }
-    if (!complete) throw new DeleteAllDataError('photos')
+    await removeRecipePhotos(supabase, uid)
     reason = 'records'
     // 처음 확인한 계정 ID를 서버에도 전달해 다른 탭에서 계정이 바뀌어도 다른 계정을 지우지 않는다.
     const result = await supabase.rpc('delete_all_data', { expected_owner_id: uid })

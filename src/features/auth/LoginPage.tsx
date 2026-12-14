@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { FieldError } from '@/components/form/Field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PrivacyLinks } from '@/features/settings/PrivacyLinks'
 import { Label } from '@/components/ui/label'
 import { formatMmSs, useCountdown } from '@/lib/useCountdown'
 import { usePageTitle } from '@/lib/usePageTitle'
@@ -95,6 +96,7 @@ export function LoginPage() {
           onChangeEmail={() => updatePending(null)}
         />
       )}
+      <PrivacyLinks />
     </main>
   )
 }

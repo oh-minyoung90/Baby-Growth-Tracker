@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sendLoginCode, verifyLoginCode } from './authApi'
@@ -14,7 +15,11 @@ const verify = vi.mocked(verifyLoginCode)
 
 function setup() {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  render(<LoginPage />)
+  render(
+    <MemoryRouter>
+      <LoginPage />
+    </MemoryRouter>,
+  )
   return user
 }
 
@@ -100,11 +105,19 @@ describe('코드 단계', () => {
 
   it('메일 앱에서 돌아와 페이지를 다시 열어도 남은 시간과 이메일을 복구한다', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    const first = render(<LoginPage />)
+    const first = render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    )
     await goToCodeStep(user)
     await act(() => vi.advanceTimersByTimeAsync(30_000))
     first.unmount()
-    render(<LoginPage />)
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    )
     expect(screen.getByText('09:30')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /코드 다시 받기/ })).toBeDisabled()
     expect(send).toHaveBeenCalledTimes(1)
