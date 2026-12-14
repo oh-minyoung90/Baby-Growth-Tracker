@@ -801,6 +801,7 @@ export type Database = {
         Returns: undefined
       }
       export_backup: { Args: Record<PropertyKey, never>; Returns: Json }
+      export_family_backup: { Args: Record<PropertyKey, never>; Returns: Json }
       food_meal_counts: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -816,10 +817,7 @@ export type Database = {
         }[]
       }
       import_backup: { Args: { payload: Json }; Returns: undefined }
-      import_single_child_backup: {
-        Args: { payload: Json }
-        Returns: undefined
-      }
+      import_backup_rows: { Args: { payload: Json }; Returns: undefined }
       move_meal_entry: {
         Args: { date: string; id: string; meal_type: string; uncheck: boolean }
         Returns: Json
@@ -954,6 +952,10 @@ export type Database = {
           p_expected_updated_at: string
           p_id: string
         }
+        Returns: undefined
+      }
+      restore_confirmed_backup: {
+        Args: { expected_owner_id: string; payload: Json }
         Returns: undefined
       }
       save_meal_entry: {

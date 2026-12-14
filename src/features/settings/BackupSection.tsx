@@ -14,12 +14,19 @@ import {
   importBackup,
   readBackupFile,
 } from '@/lib/backupApi'
+import { useAuth } from '@/lib/auth'
+import { clearBoundChild } from '@/lib/childSelection'
 import { notifyDone } from '@/lib/notify'
 
 export function BackupSection({ onBusyChange }: { onBusyChange?: (busy: boolean) => void }) {
   const client = useQueryClient(),
     navigate = useNavigate()
-  const [selected, setSelected] = useState<{ name: string; payload: Backup } | null>(null)
+  const ownerId = useAuth().session?.user.id
+  const [selected, setSelected] = useState<{
+    name: string
+    payload: Backup
+    ownerId: string
+  } | null>(null)
   const [pending, setPending] = useState<'export' | 'read' | 'import' | null>(null)
   const busy = useRef(false)
   const [failure, setFailure] = useState<{
@@ -47,14 +54,14 @@ export function BackupSection({ onBusyChange }: { onBusyChange?: (busy: boolean)
     }
   }
   const onRead = async (file: File) => {
-    if (busy.current) return
+    if (busy.current || !ownerId) return
     busy.current = true
     onBusyChange?.(true)
     setPending('read')
     setFailure(null)
     setSelected(null)
     try {
-      setSelected({ name: file.name, payload: await readBackupFile(file) })
+      setSelected({ name: file.name, payload: await readBackupFile(file), ownerId })
     } catch (error) {
       setFailure({ message: message(error), action: 'read' })
     } finally {
@@ -70,13 +77,19 @@ export function BackupSection({ onBusyChange }: { onBusyChange?: (busy: boolean)
     setPending('import')
     setFailure(null)
     try {
-      await importBackup(selected.payload)
+      await importBackup(selected.payload, selected.ownerId)
       await client.cancelQueries()
       client.clear()
+      clearBoundChild()
       notifyDone('백업을 가져왔어요')
       void navigate(selected.payload.data.children.length ? '/' : '/setup', { replace: true })
     } catch (error) {
-      setFailure({ message: message(error), action: 'import' })
+      if (error instanceof BackupError && error.reason === 'accountChanged') {
+        setSelected(null)
+        setFailure({ message: error.message, action: 'read' })
+      } else {
+        setFailure({ message: message(error), action: 'import' })
+      }
     } finally {
       busy.current = false
       onBusyChange?.(false)
@@ -150,6 +163,28 @@ export function BackupSection({ onBusyChange }: { onBusyChange?: (busy: boolean)
             <p className="text-sm text-muted-foreground">
               내보낸 시각: {new Date(selected.payload.exported_at).toLocaleString('ko-KR')}
             </p>
+            {selected.payload.data.children.length > 0 && (
+              <ul aria-label="가져올 아이" className="flex flex-wrap gap-2 text-sm">
+                {selected.payload.data.children.slice(0, 5).map((child) => (
+                  <li
+                    key={child.id}
+                    className="max-w-full rounded-full bg-surface px-2.5 py-1 break-words"
+                  >
+                    {child.nickname}
+                  </li>
+                ))}
+                {selected.payload.data.children.length > 5 && (
+                  <li className="px-2 py-1 text-muted-foreground">
+                    외 {selected.payload.data.children.length - 5}명
+                  </li>
+                )}
+              </ul>
+            )}
+            {selected.payload.schema_version === 3 && (
+              <p className="text-sm text-muted-foreground">
+                한 자녀 형식의 백업이에요. 현재 계정에 아이가 한 명 이하일 때 가져올 수 있어요.
+              </p>
+            )}
             <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-3">
               {(Object.keys(BACKUP_LABELS) as BackupTable[]).map((table) => (
                 <div key={table} className="flex min-w-0 flex-wrap gap-x-2">

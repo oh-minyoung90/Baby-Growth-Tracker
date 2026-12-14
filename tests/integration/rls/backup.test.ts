@@ -1,15 +1,17 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Json } from '../../../src/lib/database.types'
-import type { Backup } from '../../../src/lib/backupSchema'
+import type { LegacyBackup } from '../../../src/lib/backupSchema'
 import { validateBackup } from '../../../src/lib/backupValidation'
 import { exampleBackup } from '../../../src/test/backupFixture'
-import { createAnonClient, createUserClient } from '../supabase'
+import { createAnonClient, createUserClient, ensureChild } from '../supabase'
 let a: Awaited<ReturnType<typeof createUserClient>>, b: Awaited<ReturnType<typeof createUserClient>>
-let originalA: Backup, originalB: Backup, fixture: Backup
-async function exported(user: typeof a): Promise<Backup> {
+let originalA: LegacyBackup, originalB: LegacyBackup, fixture: LegacyBackup
+async function exported(user: typeof a): Promise<LegacyBackup> {
   const { data, error } = await user.client.rpc('export_backup')
   if (error) throw new Error('검증 백업 내보내기 실패')
-  return validateBackup(data)
+  const payload = validateBackup(data)
+  if (payload.schema_version !== 3) throw new Error('구형 백업 API의 응답 버전이 올바르지 않습니다')
+  return payload
 }
 async function restored(user: typeof a, payload: unknown) {
   return user.client.rpc('import_backup', { payload: payload as Json })
@@ -86,7 +88,7 @@ describe('본인 백업·전체 복원 (T-29·T-30)', () => {
     const before = await exported(a)
     const payload = structuredClone(before) as unknown as Record<string, unknown>
     const d = payload.data as Record<string, Record<string, unknown>[]>
-    if (kind === 'version') payload.schema_version = 4
+    if (kind === 'version') payload.schema_version = 5
     if (kind === 'missing') delete d.foods[0].name
     if (kind === 'owner') d.foods[0].owner_id = b.userId
     if (kind === 'type') d.foods[0].manual_tried = 'false'
@@ -177,6 +179,7 @@ it('발달 일괄 추가도 같은 유형·내용 중복을 거부하고 문장 
   )
 })
 it('발달 추가와 수정에서 기존 중복 규칙·계정 경계를 유지한다', async () => {
+  await ensureChild(b.client, b.userId)
   expect(
     (
       await a.client

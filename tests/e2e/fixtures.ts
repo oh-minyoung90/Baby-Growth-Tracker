@@ -66,7 +66,18 @@ export const test = base.extend<{ data: Data }, { account: Data }>({
         updated_at: new Date().toISOString(),
       },
     ]
-    await replace(account, backup)
+    await replace(account, {
+      ...backup,
+      schema_version: 4,
+      data: {
+        ...backup.data,
+        body_measures: [],
+        milestones: [],
+        sleep_logs: [],
+        foods: [],
+        meal_entries: [],
+      },
+    })
     await provide(account)
   },
   context: async ({ context, data }, provide) => {
