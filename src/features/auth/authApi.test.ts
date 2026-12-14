@@ -39,6 +39,17 @@ describe('sendLoginCode', () => {
     })
   })
 
+  it('dev라도 가입을 닫은 빌드는 기존 계정만 코드 발송을 요청한다', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://mahhdygzpzqvfklxvqed.supabase.co')
+    vi.stubEnv('VITE_ALLOW_EMAIL_SIGNUP', 'false')
+    signIn.mockResolvedValue(ok as never)
+    expect(await sendLoginCode('parent@example.com')).toEqual({ ok: true })
+    expect(signIn).toHaveBeenCalledWith({
+      email: 'parent@example.com',
+      options: { shouldCreateUser: false },
+    })
+  })
+
   it('등록되지 않은 이메일(422 otp_disabled)도 성공처럼 처리한다', async () => {
     // 실제 dev 프로젝트 응답: status 422, code otp_disabled, "Signups not allowed for otp"
     signIn.mockResolvedValue(

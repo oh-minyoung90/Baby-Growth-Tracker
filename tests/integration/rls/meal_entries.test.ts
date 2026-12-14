@@ -84,6 +84,7 @@ beforeAll(async () => {
   a = await createUserClient('A')
   b = await createUserClient('B')
   await ensureChild(a.client, a.userId)
+  await ensureChild(b.client, b.userId)
 })
 beforeEach(async () => {
   if (a) await clear(a.client, a.userId)

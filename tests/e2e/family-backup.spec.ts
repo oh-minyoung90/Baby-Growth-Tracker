@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { readFile } from 'node:fs/promises'
-import { exported, exportedFamily } from './data.ts'
+import { emptyBackup } from '../../src/test/backupFixture.ts'
+import { exported, exportedFamily, replace } from './data.ts'
 import { day, expect, test } from './fixtures.ts'
 
 test('다자녀 백업에 아이별 기록과 공용 목록이 남고 한 자녀 파일은 형제 데이터를 보존한다', async ({
@@ -19,12 +20,19 @@ test('다자녀 백업에 아이별 기록과 공용 목록이 남고 한 자녀
     })
     .throwOnError()
   const recipe = crypto.randomUUID()
+  const photoId = crypto.randomUUID()
+  const path = `${data.owner}/${photoId}.jpg`
+  const storage = data.client.storage.from('recipe-photos')
+  const jpeg = await readFile('tests/fixtures/photo.jpg')
+  expect((await storage.upload(path, jpeg, { contentType: 'image/jpeg' })).error).toBeNull()
+  await data.client.from('photos').insert({ id: photoId, storage_path: path }).throwOnError()
   await data.client
     .rpc('save_recipe', {
       id: recipe,
       name: '가족 공용 레시피',
       ingredients: [],
       steps: [],
+      photo_id: photoId,
       create_new: true,
     })
     .throwOnError()
@@ -84,14 +92,36 @@ test('다자녀 백업에 아이별 기록과 공용 목록이 남고 한 자녀
   await expect(backup.getByRole('alert')).toContainText('여러 아이가 등록된 계정에는')
   expect(isDeepStrictEqual(payload.data, (await exportedFamily(data)).data)).toBe(true)
 
+  const originalFile = await storage.download(path)
+  if (originalFile.error) throw new Error('가명 사진 백업 실패')
+  const photoBackup = Buffer.from(await originalFile.data.arrayBuffer())
+  expect(photoBackup.equals(jpeg)).toBe(true)
   await chooseFile(payload)
   const children = backup.getByRole('list', { name: '가져올 아이' })
   await expect(children.getByText('자동검증아기')).toBeVisible()
   await expect(children.getByText('백업검증 둘째')).toBeVisible()
-  await data.client.from('preparation_tasks').delete().eq('name', '도서관 등록').throwOnError()
+  const empty = emptyBackup(data.owner)
+  await replace(data, {
+    ...empty,
+    schema_version: 4,
+    data: {
+      ...empty.data,
+      body_measures: [],
+      milestones: [],
+      sleep_logs: [],
+      foods: [],
+      meal_entries: [],
+    },
+  })
+  expect((await storage.remove([path])).error).toBeNull()
+  expect((await storage.list(data.owner, { search: photoId })).data).toEqual([])
   await restore()
   await expect(page).toHaveURL('http://127.0.0.1:4173/')
   expect(isDeepStrictEqual(payload.data, (await exportedFamily(data)).data)).toBe(true)
+  expect((await storage.upload(path, photoBackup, { contentType: 'image/jpeg' })).error).toBeNull()
+  const restoredFile = await storage.download(path)
+  if (restoredFile.error) throw new Error('가명 사진 복구 실패')
+  expect(Buffer.from(await restoredFile.data.arrayBuffer()).equals(photoBackup)).toBe(true)
   await expect(page.getByRole('button', { name: '자동검증아기, 아이 선택' })).toBeVisible()
   await page.getByRole('button', { name: '자동검증아기, 아이 선택' }).click()
   await page
@@ -101,4 +131,10 @@ test('다자녀 백업에 아이별 기록과 공용 목록이 남고 한 자녀
   await expect(page.getByRole('button', { name: '백업검증 둘째, 아이 선택' })).toBeVisible()
   await page.goto('/preparation')
   await expect(page.getByText('도서관 등록', { exact: true })).toBeVisible()
+  await page.goto(`/meals/recipes/${recipe}`)
+  const photo = page.getByRole('img', { name: '가족 공용 레시피 사진' })
+  await expect(photo).toBeVisible()
+  await expect
+    .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0)
 })

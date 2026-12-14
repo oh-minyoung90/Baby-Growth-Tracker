@@ -1,4 +1,5 @@
 import { authenticate, day, expect, test } from './fixtures.ts'
+import { login } from './data.ts'
 
 test('둘째를 추가하고 전환하면 각 기기의 홈과 성장 기록은 선택한 아이를 따른다', async ({
   page,
@@ -199,10 +200,15 @@ test('두 기기의 형제 식단·수면은 각각 저장되고 같은 기록�
       p_birth_date: '2026-01-10',
     })
     .throwOnError()
+  const otherSession = await login()
   try {
-    await authenticate(other, data)
+    await authenticate(other, otherSession)
     const secondPage = await other.newPage()
     await choose(secondPage, '자동검증아기', '형제동시저장')
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: '자동검증아기, 아이 선택' })).toBeVisible()
+    await secondPage.reload()
+    await expect(secondPage.getByRole('button', { name: '형제동시저장, 아이 선택' })).toBeVisible()
     const edits = [page, secondPage]
     await Promise.all(
       edits.map(async (target, i) => {
@@ -284,6 +290,7 @@ test('두 기기의 형제 식단·수면은 각각 저장되고 같은 기록�
     }
   } finally {
     await other.close()
+    await otherSession.client.auth.signOut({ scope: 'local' })
     const meals = await db.from('meal_entries').select('id').eq('child_id', second).throwOnError()
     for (const meal of meals.data) await db.rpc('delete_meal_entry', { id: meal.id }).throwOnError()
     await db.from('sleep_logs').delete().eq('child_id', second).throwOnError()

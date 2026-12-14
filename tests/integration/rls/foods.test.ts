@@ -26,6 +26,7 @@ beforeAll(async () => {
   a = await createUserClient('A')
   b = await createUserClient('B')
   await ensureChild(a.client, a.userId)
+  await ensureChild(b.client, b.userId)
   await clear(a.client, a.userId)
   await clear(b.client, b.userId)
   const { data, error } = await addFood(a.client, { name: '애호박', food_group: 'vegetable' })

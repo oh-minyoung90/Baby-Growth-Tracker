@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { createAnonClient, createUserClient } from '../supabase'
+import { createAnonClient, createUserClient, ensureChild } from '../supabase'
 import type { Database } from '../../../src/lib/database.types'
 type Args = Database['public']['Functions']['save_recipe']['Args']
 let a: Awaited<ReturnType<typeof createUserClient>>
@@ -10,6 +10,8 @@ const photos: { id: string; user: 'A' | 'B' }[] = []
 beforeAll(async () => {
   a = await createUserClient('A')
   b = await createUserClient('B')
+  await ensureChild(a.client, a.userId)
+  await ensureChild(b.client, b.userId)
 })
 afterEach(async () => {
   for (const user of [a, b])

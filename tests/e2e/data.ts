@@ -21,16 +21,16 @@ export type Data = {
   owner: string
 }
 
-export async function login(): Promise<Data> {
+export async function login(account: 'A' | 'B' = 'A'): Promise<Data> {
   const env = e2eEnvironment()
+  const email = env[`TEST_USER_${account}_EMAIL`]
+  const password = env[`TEST_USER_${account}_PASSWORD`]
+  if (!email || !password) throw new Error(`dev 테스트 계정 ${account} 설정이 필요합니다.`)
   const client = createClient<Database>(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
-  const { data, error } = await client.auth.signInWithPassword({
-    email: env.TEST_USER_A_EMAIL,
-    password: env.TEST_USER_A_PASSWORD,
-  })
-  if (error || !data.session) throw new Error('dev 테스트 계정 A 로그인 실패')
+  const { data, error } = await client.auth.signInWithPassword({ email, password })
+  if (error || !data.session) throw new Error(`dev 테스트 계정 ${account} 로그인 실패`)
   return { client, session: data.session, owner: data.user.id }
 }
 

@@ -1,4 +1,5 @@
 import { loadEnv } from 'vite'
+import production from '../../deployment/production.json' with { type: 'json' }
 
 /** 브라우저와 Node 준비 코드가 반드시 같은 dev 프로젝트를 바라보게 한다. */
 export function e2eEnvironment() {
@@ -15,6 +16,7 @@ export function e2eEnvironment() {
   }
   const url = new URL(env.VITE_SUPABASE_URL)
   if (
+    env.E2E_DEV_PROJECT_REF === production.supabaseProjectRef ||
     url.origin !== `https://${env.E2E_DEV_PROJECT_REF}.supabase.co` ||
     !env.VITE_SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_')
   ) {
