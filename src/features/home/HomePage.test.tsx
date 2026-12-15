@@ -247,12 +247,16 @@ describe('오늘의 수면 (FR-HOME-03)', () => {
     expect(sleep.getByText('밤잠 미기록')).toBeVisible()
   })
 
-  it('밤잠만 있으면 낮잠 미기록을 표시하고 버튼은 오늘 날짜 입력으로 연결한다', async () => {
+  it('오늘 낮잠이 없으면 오늘 날짜 입력과 저장된 어제 낮잠으로 각각 연결한다', async () => {
     vi.mocked(fetchSleepLogs).mockResolvedValue(sleepLogs)
     const { router } = await renderHome()
     const sleep = within(card('오늘의 수면'))
     expect(await sleep.findByText('총 9시간 30분')).toBeVisible()
-    expect(sleep.getByText('낮잠 미기록')).toBeVisible()
+    expect(sleep.getByText('오늘 낮잠 미기록')).toBeVisible()
+    expect(sleep.getByRole('link', { name: '어제 낮잠 기록 보기' })).toHaveAttribute(
+      'href',
+      '/sleep/s2',
+    )
     await userEvent.click(sleep.getByRole('link', { name: '오늘 낮잠 기록하기' }))
     expect(router.state.location.search).toBe('?date=2026-10-22')
     expect(await screen.findByLabelText('수면일')).toHaveValue('2026-10-22')
