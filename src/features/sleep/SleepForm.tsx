@@ -11,6 +11,8 @@ import {
   type ControllerRenderProps,
 } from 'react-hook-form'
 import { DeleteRecordButton } from '@/components/DeleteRecordButton'
+import { RecordConflictNotice } from '@/components/RecordConflictNotice'
+import { RecordConflictError } from '@/lib/recordConflict'
 import { ErrorBanner } from '@/components/ErrorBanner'
 import { DateInput } from '@/components/form/DateField'
 import { Field, FieldError } from '@/components/form/Field'
@@ -73,6 +75,8 @@ export function SleepForm({
 }) {
   const save = useSaveSleepLog()
   const remove = useDeleteSleepLog()
+  const [updatedAt] = useState(initial?.updatedAt)
+  const [conflict, setConflict] = useState(false)
   const [failed, setFailed] = useState<'save' | 'delete' | null>(null)
 
   const {
@@ -121,12 +125,17 @@ export function SleepForm({
   }
 
   const onSubmit = handleSubmit(async (input) => {
+    if (conflict) return
     setFailed(null)
     try {
-      await save.mutateAsync({ id: initial?.id, input })
+      await save.mutateAsync({ id: initial?.id, input, updatedAt })
       notifySaved()
       onDone()
     } catch (error) {
+      if (error instanceof RecordConflictError) {
+        setConflict(true)
+        return
+      }
       // 서버(DB) 검증에 걸리면 화면 검증과 같은 자리에 같은 문구로 알린다 (FR-COM-13)
       const fieldError = serverFieldError(
         error instanceof SleepSaveError ? error.reason : 'network',
@@ -138,18 +147,21 @@ export function SleepForm({
 
   const onDelete = async () => {
     if (!initial) return
+    if (conflict) return
     setFailed(null)
     try {
-      await remove.mutateAsync(initial.id)
+      await remove.mutateAsync({ id: initial.id, updatedAt })
       onDone()
-    } catch {
-      setFailed('delete')
+    } catch (error) {
+      if (error instanceof RecordConflictError) setConflict(true)
+      else setFailed('delete')
     }
   }
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       {/* 네트워크 오류: 입력값은 그대로 두고 다시 시도할 수 있게 한다 (기능요구사항서 3.4) */}
+      {conflict && <RecordConflictNotice />}
       {failed === 'save' && (
         <ErrorBanner onRetry={() => void onSubmit()} retrying={save.isPending} />
       )}
@@ -234,11 +246,11 @@ export function SleepForm({
         <Button type="button" variant="soft" size="lg" onClick={onDone}>
           취소
         </Button>
-        <Button type="submit" size="lg" disabled={isSubmitting || save.isPending}>
+        <Button type="submit" size="lg" disabled={conflict || isSubmitting || save.isPending}>
           {save.isPending ? '저장하는 중…' : '저장'}
         </Button>
       </FormActions>
-      {initial && (
+      {initial && !conflict && (
         <DeleteRecordButton onConfirm={() => void onDelete()} pending={remove.isPending} />
       )}
     </form>

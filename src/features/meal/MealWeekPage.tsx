@@ -32,6 +32,7 @@ import {
   useCopyMeal,
 } from '@/lib/useMeals'
 import { useSheetParam } from '@/lib/useSheetParam'
+import { RECORD_CONFLICT_MESSAGE } from '@/lib/recordConflict'
 import { MEAL_MESSAGES } from './mealSchema'
 import { MealMoveSheet } from './MealMoveSheet'
 import { FUTURE_MOVE_TITLE, futureMoveDescription, mealMoveError } from './mealMove'
@@ -79,9 +80,18 @@ export function MealWeekPage() {
       return
     setFailedStatus(null)
     try {
-      const result = await setStatus.mutateAsync({ id: entry.id, status })
+      const result = await setStatus.mutateAsync({
+        id: entry.id,
+        status,
+        updatedAt: entry.updatedAt,
+      })
       notifyMealSaved(result)
     } catch (error) {
+      if (error instanceof MealSaveError && error.reason === 'conflict') {
+        await meals.refetch()
+        setFailedStatus({ entry, status, message: RECORD_CONFLICT_MESSAGE, retryable: false })
+        return
+      }
       const message =
         error instanceof MealSaveError && error.reason === 'futureDate'
           ? MEAL_MESSAGES.futureEaten
@@ -139,7 +149,7 @@ export function MealWeekPage() {
   }
   const performCopy = async (entry: MealEntry, target: MealMoveTarget) => {
     if (copy.isPending || move.isPending || setStatus.isPending || !warningsReady) return
-    await copy.mutateAsync({ id: entry.id, target })
+    await copy.mutateAsync({ id: entry.id, target, updatedAt: entry.updatedAt })
     setCopying(null)
     showTarget(target)
     notifyDone(
@@ -148,7 +158,7 @@ export function MealWeekPage() {
   }
   const performMove = async (entry: MealEntry, target: MealMoveTarget, uncheck: boolean) => {
     if (copy.isPending || move.isPending || setStatus.isPending) return
-    await move.mutateAsync({ id: entry.id, target, uncheck })
+    await move.mutateAsync({ id: entry.id, target, uncheck, updatedAt: entry.updatedAt })
     setMoving(null)
     setFailedMove(null)
     showTarget(target)

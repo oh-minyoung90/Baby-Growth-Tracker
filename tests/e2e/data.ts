@@ -2,7 +2,7 @@ import { createClient, type Session, type SupabaseClient } from '@supabase/supab
 import { mkdir, readFile, rm, writeFile, open } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Database, Json } from '../../src/lib/database.types.ts'
-import type { Backup } from '../../src/lib/backupSchema.ts'
+import type { Backup, FamilyBackup, LegacyBackup } from '../../src/lib/backupSchema.ts'
 import { e2eEnvironment } from './environment.ts'
 
 const directory = join(process.cwd(), '.e2e-recovery')
@@ -21,16 +21,16 @@ export type Data = {
   owner: string
 }
 
-export async function login(): Promise<Data> {
+export async function login(account: 'A' | 'B' = 'A'): Promise<Data> {
   const env = e2eEnvironment()
+  const email = env[`TEST_USER_${account}_EMAIL`]
+  const password = env[`TEST_USER_${account}_PASSWORD`]
+  if (!email || !password) throw new Error(`dev 테스트 계정 ${account} 설정이 필요합니다.`)
   const client = createClient<Database>(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
-  const { data, error } = await client.auth.signInWithPassword({
-    email: env.TEST_USER_A_EMAIL,
-    password: env.TEST_USER_A_PASSWORD,
-  })
-  if (error || !data.session) throw new Error('dev 테스트 계정 A 로그인 실패')
+  const { data, error } = await client.auth.signInWithPassword({ email, password })
+  if (error || !data.session) throw new Error(`dev 테스트 계정 ${account} 로그인 실패`)
   return { client, session: data.session, owner: data.user.id }
 }
 
@@ -56,10 +56,15 @@ export async function lock() {
   return () => rm(lockFile, { force: true })
 }
 
-export async function exported({ client }: Data): Promise<Backup> {
+export async function exported({ client }: Data): Promise<LegacyBackup> {
   const result = await client.rpc('export_backup')
   if (result.error) throw new Error('E2E 기록 조회 실패')
-  return result.data as unknown as Backup
+  return result.data as unknown as LegacyBackup
+}
+export async function exportedFamily({ client }: Data): Promise<FamilyBackup> {
+  const result = await client.rpc('export_family_backup')
+  if (result.error) throw new Error('E2E 가족 기록 조회 실패')
+  return result.data as unknown as FamilyBackup
 }
 export async function replace(data: Data, backup: Backup) {
   const result = await data.client.rpc('import_backup', { payload: backup as unknown as Json })
@@ -91,7 +96,7 @@ export async function preserve(data: Data) {
   const saved: Saved = {
     owner: data.owner,
     project: e2eEnvironment().E2E_DEV_PROJECT_REF,
-    backup: await exported(data),
+    backup: await exportedFamily(data),
     files: [],
   }
   const rows = Object.values(saved.backup.data).reduce((sum, items) => sum + items.length, 0)
@@ -136,7 +141,9 @@ export async function restore(data: Data) {
     if (result.error) throw new Error('E2E 원래 사진 복구 실패. 복구 파일을 보관합니다.')
   }
   // 실패 시 개인 데이터가 테스트 리포터에 덤프되지 않도록 boolean만 비교한다.
-  if (JSON.stringify((await exported(data)).data) !== JSON.stringify(saved.backup.data))
+  const currentBackup =
+    saved.backup.schema_version === 4 ? await exportedFamily(data) : await exported(data)
+  if (JSON.stringify(currentBackup.data) !== JSON.stringify(saved.backup.data))
     throw new Error('E2E 기록 복구 검증 실패. 복구 파일을 보관합니다.')
   const restored = await paths(data)
   if (restored.length !== original.size || restored.some((path) => !original.has(path)))

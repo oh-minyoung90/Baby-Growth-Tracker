@@ -4,7 +4,7 @@ import type { Backup } from '../../../src/lib/backupSchema'
 import type { Json } from '../../../src/lib/database.types'
 import { deleteAllDataFor } from '../../../src/lib/deleteAllData'
 import { exampleBackup } from '../../../src/test/backupFixture'
-import { createAnonClient, createUserClient } from '../supabase'
+import { createAnonClient, createUserClient, ensureChild } from '../supabase'
 const bucket = 'recipe-photos'
 let a: Awaited<ReturnType<typeof createUserClient>>, b: Awaited<ReturnType<typeof createUserClient>>
 let originalA: Backup, originalB: Backup, jpeg: Uint8Array
@@ -93,6 +93,7 @@ afterAll(async () => {
 })
 describe('전체 삭제·권한·사진 정리 (T-31)', () => {
   it('본인 14개 테이블만 비우고 다른 계정·로그인은 유지하며 반복 호출도 성공한다', async () => {
+    await ensureChild(b.client, b.userId)
     const marker = await b.client.rpc('add_food', {
       name: '보존 검증' + crypto.randomUUID().slice(0, 5),
       food_group: 'grain',

@@ -23,8 +23,20 @@ export function useSleepLogs() {
 export function useSaveSleepLog() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, input }: { id?: string; input: SleepLogInput }) =>
-      id ? updateSleepLog(id, input) : createSleepLog(input),
+    mutationFn: ({
+      id,
+      input,
+      updatedAt,
+    }: {
+      id?: string
+      input: SleepLogInput
+      updatedAt?: string
+    }) =>
+      id
+        ? updatedAt
+          ? updateSleepLog(id, input, updatedAt)
+          : updateSleepLog(id, input)
+        : createSleepLog(input),
     onSuccess: (saved) => {
       // 다시 조회하는 중에도 목록과 수정 화면이 방금 저장한 값으로 열린다.
       queryClient.setQueryData<SleepLog[]>(
@@ -43,7 +55,8 @@ export function useSaveSleepLog() {
 export function useDeleteSleepLog() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => deleteSleepLog(id),
+    mutationFn: ({ id, updatedAt }: { id: string; updatedAt?: string }) =>
+      updatedAt ? deleteSleepLog(id, updatedAt) : deleteSleepLog(id),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: SLEEP_LOGS_QUERY_KEY }),
   })
 }

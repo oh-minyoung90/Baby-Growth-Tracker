@@ -1,3 +1,5 @@
+import { RecordConflictError } from './recordConflict'
+import { currentChildId } from './childSelection'
 import type { PostgrestError } from '@supabase/supabase-js'
 import type { Tables } from '@/lib/database.types'
 import { dateErrorReason, violatedCheck } from '@/lib/dbErrors'
@@ -7,6 +9,7 @@ import { supabase } from '@/lib/supabase'
 /** 발달 기록 (F-06) */
 export interface Milestone {
   id: string
+  updatedAt?: string
   type: MilestoneType
   /** 기록 날짜 'YYYY-MM-DD' */
   date: string
@@ -15,7 +18,7 @@ export interface Milestone {
   memo: string | null
 }
 
-export type MilestoneInput = Omit<Milestone, 'id'>
+export type MilestoneInput = Omit<Milestone, 'id' | 'updatedAt'>
 
 /** 저장 실패 이유. 화면은 이 값으로 안내 문구와 표시할 입력칸을 고른다 */
 export type MilestoneSaveErrorReason =
@@ -30,14 +33,21 @@ export class MilestoneSaveError extends Error {
   }
 }
 
-const COLUMNS = 'id, type, date, title, memo'
+const COLUMNS = 'id, updated_at, type, date, title, memo'
 
-type Row = Pick<Tables<'milestones'>, 'id' | 'type' | 'date' | 'title' | 'memo'>
+type Row = Pick<Tables<'milestones'>, 'id' | 'updated_at' | 'type' | 'date' | 'title' | 'memo'>
 
 function toMilestone(row: Row): Milestone {
   // DB CHECK 제약(T-18)으로 네 유형만 들어 있다
   if (!isMilestoneType(row.type)) throw new Error(`알 수 없는 발달 기록 유형: ${row.type}`)
-  return { id: row.id, type: row.type, date: row.date, title: row.title, memo: row.memo }
+  return {
+    id: row.id,
+    updatedAt: row.updated_at,
+    type: row.type,
+    date: row.date,
+    title: row.title,
+    memo: row.memo,
+  }
 }
 
 /** CHECK 제약 이름 → 실패 이유 (T-18 마이그레이션) */
@@ -60,6 +70,7 @@ export async function fetchMilestones(): Promise<Milestone[]> {
   const { data, error } = await supabase
     .from('milestones')
     .select(COLUMNS)
+    .eq('child_id', currentChildId())
     .order('date', { ascending: false })
     .order('created_at', { ascending: false })
   if (error) throw error
@@ -71,6 +82,7 @@ export async function fetchMilestone(id: string): Promise<Milestone | null> {
   const { data, error } = await supabase
     .from('milestones')
     .select(COLUMNS)
+    .eq('child_id', currentChildId())
     .eq('id', id)
     .maybeSingle()
   if (error) throw error
@@ -79,23 +91,36 @@ export async function fetchMilestone(id: string): Promise<Milestone | null> {
 
 /** 새 발달 기록. owner_id는 DB 기본값(로그인한 사용자)으로 채워진다 */
 export async function createMilestone(input: MilestoneInput): Promise<Milestone> {
-  const { data, error } = await supabase.from('milestones').insert(input).select(COLUMNS).single()
-  if (error) throw toSaveError(error, input)
-  return toMilestone(data)
-}
-
-export async function updateMilestone(id: string, input: MilestoneInput): Promise<Milestone> {
   const { data, error } = await supabase
     .from('milestones')
-    .update(input)
-    .eq('id', id)
+    .insert({ ...input, child_id: currentChildId() })
     .select(COLUMNS)
     .single()
   if (error) throw toSaveError(error, input)
   return toMilestone(data)
 }
 
-export async function deleteMilestone(id: string): Promise<void> {
-  const { error } = await supabase.from('milestones').delete().eq('id', id)
+export async function updateMilestone(
+  id: string,
+  input: MilestoneInput,
+  updatedAt?: string,
+): Promise<Milestone> {
+  const query = supabase
+    .from('milestones')
+    .update(input)
+    .eq('child_id', currentChildId())
+    .eq('id', id)
+  const scoped = updatedAt ? query.eq('updated_at', updatedAt) : query
+  const { data, error } = await scoped.select(COLUMNS).maybeSingle()
+  if (error) throw toSaveError(error, input)
+  if (!data) throw new RecordConflictError()
+  return toMilestone(data)
+}
+
+export async function deleteMilestone(id: string, updatedAt?: string): Promise<void> {
+  const query = supabase.from('milestones').delete().eq('child_id', currentChildId()).eq('id', id)
+  const scoped = updatedAt ? query.eq('updated_at', updatedAt) : query
+  const { data, error } = await scoped.select('id').maybeSingle()
   if (error) throw error
+  if (!data) throw new RecordConflictError()
 }

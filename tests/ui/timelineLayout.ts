@@ -17,7 +17,7 @@ export async function prepareTimelinePage(page: Page) {
     check_note: null,
   }
   await prepareFixturePage(page, '/growth/timeline', {
-    '/rest/v1/children': fixtureChild,
+    '/rest/v1/children': [fixtureChild],
     '/rest/v1/milestones': [
       {
         id: 'w1',

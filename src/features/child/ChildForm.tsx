@@ -15,6 +15,8 @@ import { calculateAge, formatAge } from '@/domain/age'
 import { isValidDateString, todayString } from '@/domain/date'
 import { withTopicParticle } from '@/domain/josa'
 import { ChildSaveError, type Child, type ChildInput } from '@/lib/childApi'
+import { notifyDone } from '@/lib/notify'
+import { randomId } from '@/lib/randomId'
 import { useSaveChild } from '@/lib/useChild'
 import { cn } from '@/lib/utils'
 import { DATE_MESSAGES, recordDate, requiredText } from '@/lib/validation'
@@ -42,13 +44,14 @@ export function ChildForm({
   mode,
   initial,
   onSaved,
+  existingId,
 }: {
-  mode: 'create' | 'edit'
-  initial?: Child
   onSaved: (child: Child) => void
-}) {
+  existingId?: string
+} & ({ mode: 'create' | 'sibling'; initial?: never } | { mode: 'edit'; initial: Child })) {
   // 첫 등록이면 기본 음식 목록도 함께 추가한다 (FR-FOOD-07)
-  const save = useSaveChild({ withDefaultFoods: mode === 'create' })
+  const [requestId] = useState(() => (mode === 'sibling' ? randomId() : undefined))
+  const save = useSaveChild(initial?.id ?? existingId, requestId)
   const [confirmInput, setConfirmInput] = useState<ChildInput | null>(null)
   const [networkError, setNetworkError] = useState(false)
   const pickerRef = useRef<HTMLInputElement>(null)
@@ -90,7 +93,8 @@ export function ChildForm({
     } catch (error) {
       // 서버(DB) 검증에 걸리면 화면 검증과 같은 자리에 같은 문구로 알린다 (FR-COM-13)
       const reason = error instanceof ChildSaveError ? error.reason : 'network'
-      if (reason === 'futureDate') setError('birthDate', { message: DATE_MESSAGES.future })
+      if (reason === 'alreadyRegistered') notifyDone('이미 등록된 아이가 있어요')
+      else if (reason === 'futureDate') setError('birthDate', { message: DATE_MESSAGES.future })
       else if (reason === 'invalid')
         setError('nickname', { message: '이름은 1~20자로 입력해 주세요' })
       else setNetworkError(true)

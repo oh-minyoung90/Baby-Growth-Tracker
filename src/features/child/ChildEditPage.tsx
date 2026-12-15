@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { MobileSettingsLink } from '@/components/MobileSettingsLink'
 import { Page } from '@/components/Page'
 import { notifySaved } from '@/lib/notify'
+import { ChildDeleteSection } from './ChildDeleteSection'
 import { ChildForm } from './ChildForm'
 import { useChild } from '@/lib/useChild'
 
@@ -30,14 +31,18 @@ export function ChildEditPage() {
       }
     >
       {child && (
-        <ChildForm
-          mode="edit"
-          initial={child}
-          onSaved={() => {
-            notifySaved()
-            navigate(returnTo, { replace: true })
-          }}
-        />
+        <>
+          <ChildForm
+            key={child.id}
+            mode="edit"
+            initial={child}
+            onSaved={() => {
+              notifySaved()
+              navigate(returnTo, { replace: true })
+            }}
+          />
+          <ChildDeleteSection key={child.id + '-delete'} child={child} />
+        </>
       )}
     </Page>
   )

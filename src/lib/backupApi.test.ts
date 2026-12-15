@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { exampleBackup, emptyBackup } from '@/test/backupFixture'
-import { BACKUP_MAX_BYTES } from './backupSchema'
+import { BACKUP_MAX_BYTES, type FamilyBackup } from './backupSchema'
 import {
   downloadBackup,
   exportBackup,
@@ -36,7 +36,7 @@ describe('백업 형식·파일·API', () => {
   ])('%s 오류를 파일 검사 단계에서 거부한다', (kind) => {
     const payload = exampleBackup() as unknown as Record<string, unknown>
     const data = payload.data as Record<string, Record<string, unknown>[]>
-    if (kind === 'version') payload.schema_version = 4
+    if (kind === 'version') payload.schema_version = 5
     if (kind === 'missing') delete data.recipes[0].name
     if (kind === 'owner') data.recipes[0].owner_id = 'other'
     if (kind === 'duplicate') data.recipes.push({ ...data.recipes[0] })
@@ -62,19 +62,54 @@ describe('백업 형식·파일·API', () => {
     Object.defineProperty(large, 'size', { value: BACKUP_MAX_BYTES + 1 })
     await expect(readBackupFile(large)).rejects.toMatchObject({ reason: 'size' })
   })
+  it('다자녀 백업은 아이 ID와 연결을 유지하고 다른 아이의 식단·음식 연결을 거부한다', async () => {
+    const legacy = exampleBackup()
+    const firstId = legacy.data.children[0].id
+    const secondId = crypto.randomUUID()
+    const payload: FamilyBackup = {
+      ...legacy,
+      schema_version: 4,
+      data: {
+        ...legacy.data,
+        children: [
+          ...legacy.data.children,
+          { ...legacy.data.children[0], id: secondId, nickname: '둘째' },
+        ],
+        body_measures: legacy.data.body_measures.map((row) => ({ ...row, child_id: firstId })),
+        milestones: legacy.data.milestones.map((row) => ({ ...row, child_id: firstId })),
+        sleep_logs: legacy.data.sleep_logs.map((row) => ({ ...row, child_id: firstId })),
+        foods: legacy.data.foods.map((row) => ({ ...row, child_id: firstId })),
+        meal_entries: legacy.data.meal_entries.map((row) => ({ ...row, child_id: firstId })),
+      },
+    }
+    mock.rpc.mockResolvedValueOnce({ data: payload, error: null })
+    expect(await exportBackup()).toEqual(payload)
+    expect(mock.rpc).toHaveBeenCalledWith('export_family_backup')
+    payload.data.foods[0].child_id = secondId
+    expect(() => validateBackup(payload)).toThrow('식단과 음식에 연결된 아이가 서로 달라요')
+    payload.data.foods[0].child_id = crypto.randomUUID()
+    expect(() => validateBackup(payload)).toThrow('음식의 아이 정보가 백업에 없어요')
+  })
   it('내보낸 응답을 검증하고 검증한 파일만 복원 RPC에 보낸다', async () => {
     const payload = exampleBackup()
     mock.rpc.mockResolvedValueOnce({ data: payload, error: null })
     expect(await exportBackup()).toEqual(payload)
     mock.rpc.mockResolvedValueOnce({ error: null })
-    await importBackup(payload)
-    expect(mock.rpc).toHaveBeenLastCalledWith('import_backup', { payload })
+    await importBackup(payload, payload.source_owner_id)
+    expect(mock.rpc).toHaveBeenLastCalledWith('restore_confirmed_backup', {
+      payload,
+      expected_owner_id: payload.source_owner_id,
+    })
     mock.rpc.mockResolvedValueOnce({ error: { message: 'backup_invalid' } })
-    await expect(importBackup(payload)).rejects.toMatchObject({ reason: 'invalid' })
+    await expect(importBackup(payload, payload.source_owner_id)).rejects.toMatchObject({
+      reason: 'invalid',
+    })
   })
   it('서버가 상위 버전·네트워크 오류를 반환하면 구분해 알린다', async () => {
     mock.rpc.mockResolvedValueOnce({ error: { message: 'backup_newer_version' } })
-    await expect(importBackup(exampleBackup())).rejects.toMatchObject({ reason: 'newerVersion' })
+    await expect(
+      importBackup(exampleBackup(), exampleBackup().source_owner_id),
+    ).rejects.toMatchObject({ reason: 'newerVersion' })
     mock.rpc.mockResolvedValueOnce({ error: { message: 'network' } })
     await expect(exportBackup()).rejects.toMatchObject({ reason: 'network' })
   })

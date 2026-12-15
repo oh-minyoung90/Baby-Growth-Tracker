@@ -44,8 +44,20 @@ export function useMilestone(id: string | undefined) {
 export function useSaveMilestone() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, input }: { id?: string; input: MilestoneInput }) =>
-      id ? updateMilestone(id, input) : createMilestone(input),
+    mutationFn: ({
+      id,
+      input,
+      updatedAt,
+    }: {
+      id?: string
+      input: MilestoneInput
+      updatedAt?: string
+    }) =>
+      id
+        ? updatedAt
+          ? updateMilestone(id, input, updatedAt)
+          : updateMilestone(id, input)
+        : createMilestone(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: MILESTONES_QUERY_KEY }),
   })
 }
@@ -53,9 +65,10 @@ export function useSaveMilestone() {
 export function useDeleteMilestone() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => deleteMilestone(id),
+    mutationFn: ({ id, updatedAt }: { id: string; updatedAt?: string }) =>
+      updatedAt ? deleteMilestone(id, updatedAt) : deleteMilestone(id),
     // 지운 기록은 다시 불러오지 않는다 (수정 화면에 "찾을 수 없어요"가 잠깐 보이지 않게)
-    onSuccess: (_, id) =>
+    onSuccess: (_, { id }) =>
       queryClient.invalidateQueries({
         queryKey: MILESTONES_QUERY_KEY,
         predicate: (query) => query.queryKey.join() !== detailKey(id).join(),

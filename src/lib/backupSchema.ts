@@ -34,7 +34,7 @@ export const BACKUP_LABELS = {
   food_status_history: '음식 상태 이력',
 } as const
 export type BackupTable = keyof typeof BACKUP_LABELS
-export const backupSchema = z
+const legacyBackupSchema = z
   .object({
     schema_version: z.literal(3),
     exported_at: time,
@@ -247,4 +247,28 @@ export const backupSchema = z
       .strict(),
   })
   .strict()
+export const childBackupTables = [
+  'body_measures',
+  'milestones',
+  'sleep_logs',
+  'foods',
+  'meal_entries',
+] as const
+const backupData = legacyBackupSchema.shape.data
+const familyBackupSchema = legacyBackupSchema.extend({
+  schema_version: z.literal(4),
+  data: backupData.extend({
+    body_measures: z.array(backupData.shape.body_measures.element.extend({ child_id: uuid })),
+    milestones: z.array(backupData.shape.milestones.element.extend({ child_id: uuid })),
+    sleep_logs: z.array(backupData.shape.sleep_logs.element.extend({ child_id: uuid })),
+    foods: z.array(backupData.shape.foods.element.extend({ child_id: uuid })),
+    meal_entries: z.array(backupData.shape.meal_entries.element.extend({ child_id: uuid })),
+  }),
+})
+export const backupSchema = z.discriminatedUnion('schema_version', [
+  legacyBackupSchema,
+  familyBackupSchema,
+])
+export type LegacyBackup = z.infer<typeof legacyBackupSchema>
+export type FamilyBackup = z.infer<typeof familyBackupSchema>
 export type Backup = z.infer<typeof backupSchema>

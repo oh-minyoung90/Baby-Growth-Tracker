@@ -11,6 +11,8 @@ import {
   importBackup,
   readBackupFile,
 } from '@/lib/backupApi'
+import type { Session } from '@supabase/supabase-js'
+import { AuthContext } from '@/lib/auth'
 import { emptyBackup, exampleBackup } from '@/test/backupFixture'
 vi.mock('@/lib/backupApi', async (original) => ({
   ...(await original<typeof import('@/lib/backupApi')>()),
@@ -38,7 +40,14 @@ function open() {
   )
   render(
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      <AuthContext
+        value={{
+          status: 'signedIn',
+          session: { user: { id: payload.source_owner_id } } as Session,
+        }}
+      >
+        <RouterProvider router={router} />
+      </AuthContext>
     </QueryClientProvider>,
   )
   return { client, router }

@@ -42,6 +42,7 @@ export function MilestoneFormPage() {
       ) : (
         child && (
           <MilestoneForm
+            key={id ?? 'new'}
             initial={milestone.data ?? undefined}
             defaultType={defaultType}
             birthDate={child.birthDate}

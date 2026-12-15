@@ -43,6 +43,7 @@ export function MealMoveSheet({
 }) {
   const [confirmation, setConfirmation] = useState<MealMoveTarget | null>(null)
   const [failure, setFailure] = useState<unknown>(null)
+  const conflict = failure instanceof MealSaveError && failure.reason === 'conflict'
   const schema = z.object({
     date: recordDate({ birthDate, allowFuture: true }),
     type: z.enum(MEAL_TYPES.map((item) => item.value)),
@@ -56,7 +57,7 @@ export function MealMoveSheet({
   })
   const type = useController({ control, name: 'type' })
   const persist = async (target: MealMoveTarget, uncheck: boolean) => {
-    if (pending || (mode === 'copy' && !warningsReady)) return
+    if (conflict || pending || (mode === 'copy' && !warningsReady)) return
     setFailure(null)
     try {
       await onMove(entry, target, uncheck)
@@ -65,7 +66,7 @@ export function MealMoveSheet({
     }
   }
   const submit = handleSubmit(async (target) => {
-    if (pending || (mode === 'copy' && !warningsReady)) return
+    if (conflict || pending || (mode === 'copy' && !warningsReady)) return
     setFailure(null)
     if (mode === 'copy' && cautionFoods.length > 0) setConfirmation(target)
     else if (mode === 'move' && getMealStatus(entry) !== 'planned' && target.date > todayString())
@@ -149,7 +150,7 @@ export function MealMoveSheet({
               <Button type="button" variant="soft" onClick={onClose}>
                 취소
               </Button>
-              <Button type="submit" disabled={mode === 'copy' && !warningsReady}>
+              <Button type="submit" disabled={conflict || (mode === 'copy' && !warningsReady)}>
                 {mode === 'copy'
                   ? pending
                     ? '복사하는 중…'

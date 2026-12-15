@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sendLoginCode, verifyLoginCode } from './authApi'
@@ -14,7 +15,11 @@ const verify = vi.mocked(verifyLoginCode)
 
 function setup() {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  render(<LoginPage />)
+  render(
+    <MemoryRouter>
+      <LoginPage />
+    </MemoryRouter>,
+  )
   return user
 }
 
@@ -32,6 +37,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  sessionStorage.clear()
   vi.useRealTimers()
 })
 
@@ -71,6 +77,15 @@ describe('이메일 단계', () => {
 })
 
 describe('코드 단계', () => {
+  it('메일에서 복사한 코드 앞뒤에 공백이 있어도 여섯 자리 모두 붙여넣는다', async () => {
+    const user = setup()
+    await goToCodeStep(user)
+    const input = screen.getByLabelText('인증 코드 6자리')
+    await user.click(input)
+    await user.paste(' 731254 ')
+    expect(input).toHaveValue('731254')
+  })
+
   it('숫자만 6자리까지 입력된다', async () => {
     const user = setup()
     await goToCodeStep(user)
@@ -86,6 +101,26 @@ describe('코드 단계', () => {
     await user.click(screen.getByRole('button', { name: '로그인' }))
     expect(await screen.findByText('6자리 숫자를 입력해 주세요')).toBeInTheDocument()
     expect(verify).not.toHaveBeenCalled()
+  })
+
+  it('메일 앱에서 돌아와 페이지를 다시 열어도 남은 시간과 이메일을 복구한다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const first = render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    )
+    await goToCodeStep(user)
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    first.unmount()
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('09:30')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /코드 다시 받기/ })).toBeDisabled()
+    expect(send).toHaveBeenCalledTimes(1)
   })
 
   it('코드가 틀리면 안내한다 (FR-AUTH-04)', async () => {

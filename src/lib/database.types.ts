@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       body_measures: {
         Row: {
+          child_id: string
           created_at: string
           date: string
           height_cm: number | null
@@ -25,7 +26,9 @@ export type Database = {
           updated_at: string
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
+          child_id?: string
           created_at?: string
           date: string
           height_cm?: number | null
@@ -36,6 +39,7 @@ export type Database = {
           weight_kg?: number | null
         }
         Update: {
+          child_id?: string
           created_at?: string
           date?: string
           height_cm?: number | null
@@ -45,7 +49,15 @@ export type Database = {
           updated_at?: string
           weight_kg?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "body_measures_child_id_owner_id_fkey"
+            columns: ["child_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "children"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
       }
       children: {
         Row: {
@@ -53,17 +65,18 @@ export type Database = {
           created_at: string
           id: string
           nickname: string
-          profile_photo: string | null
           owner_id: string
+          profile_photo: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           birth_date: string
           created_at?: string
           id?: string
           nickname: string
-          profile_photo?: string | null
           owner_id?: string
+          profile_photo?: string | null
           updated_at?: string
         }
         Update: {
@@ -71,8 +84,8 @@ export type Database = {
           created_at?: string
           id?: string
           nickname?: string
-          profile_photo?: string | null
           owner_id?: string
+          profile_photo?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -93,6 +106,7 @@ export type Database = {
           to_status: string
           trigger: string
         }
+        ComputedFields: never
         Insert: {
           caution_tag?: boolean
           changed_at?: string
@@ -145,6 +159,7 @@ export type Database = {
           caution_since: string | null
           caution_tag: boolean
           check_note: string | null
+          child_id: string
           created_at: string
           first_tried_date: string | null
           food_group: string
@@ -162,10 +177,12 @@ export type Database = {
           symptom_note: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           caution_since?: string | null
           caution_tag?: boolean
           check_note?: string | null
+          child_id?: string
           created_at?: string
           first_tried_date?: string | null
           food_group: string
@@ -175,7 +192,7 @@ export type Database = {
           manual_tried?: boolean
           memo?: string | null
           name: string
-          name_key?: string | null
+          name_key?: never
           owner_id?: string
           preference?: string | null
           reaction_date?: string | null
@@ -187,6 +204,7 @@ export type Database = {
           caution_since?: string | null
           caution_tag?: boolean
           check_note?: string | null
+          child_id?: string
           created_at?: string
           first_tried_date?: string | null
           food_group?: string
@@ -196,7 +214,7 @@ export type Database = {
           manual_tried?: boolean
           memo?: string | null
           name?: string
-          name_key?: string | null
+          name_key?: never
           owner_id?: string
           preference?: string | null
           reaction_date?: string | null
@@ -204,46 +222,66 @@ export type Database = {
           symptom_note?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "foods_child_id_owner_id_fkey"
+            columns: ["child_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "children"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
       }
       meal_entries: {
         Row: {
+          child_id: string
           created_at: string
           date: string
           eaten: boolean
           id: string
           intake: string | null
           meal_type: string
-          menu_name: string | null
           memo: string | null
+          menu_name: string | null
           owner_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
+          child_id?: string
           created_at?: string
           date: string
           eaten: boolean
           id?: string
           intake?: string | null
           meal_type: string
-          menu_name?: string | null
           memo?: string | null
+          menu_name?: string | null
           owner_id?: string
           updated_at?: string
         }
         Update: {
+          child_id?: string
           created_at?: string
           date?: string
           eaten?: boolean
           id?: string
           intake?: string | null
           meal_type?: string
-          menu_name?: string | null
           memo?: string | null
+          menu_name?: string | null
           owner_id?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "meal_entries_child_id_owner_id_fkey"
+            columns: ["child_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "children"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
       }
       meal_entry_foods: {
         Row: {
@@ -254,6 +292,7 @@ export type Database = {
           owner_id: string
           position: number
         }
+        ComputedFields: never
         Insert: {
           food_id?: string | null
           food_name: string
@@ -296,6 +335,7 @@ export type Database = {
           recipe_id: string | null
           recipe_name: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           meal_entry_id: string
@@ -331,6 +371,7 @@ export type Database = {
       }
       milestones: {
         Row: {
+          child_id: string
           created_at: string
           date: string
           id: string
@@ -341,29 +382,40 @@ export type Database = {
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
+          child_id?: string
           created_at?: string
           date: string
           id?: string
           memo?: string | null
           owner_id?: string
           title: string
-          title_key?: string | null
+          title_key?: never
           type: string
           updated_at?: string
         }
         Update: {
+          child_id?: string
           created_at?: string
           date?: string
           id?: string
           memo?: string | null
           owner_id?: string
           title?: string
-          title_key?: string | null
+          title_key?: never
           type?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "milestones_child_id_owner_id_fkey"
+            columns: ["child_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "children"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
       }
       photos: {
         Row: {
@@ -373,6 +425,7 @@ export type Database = {
           storage_path: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -389,6 +442,43 @@ export type Database = {
         }
         Relationships: []
       }
+      preparation_tasks: {
+        Row: {
+          completed: boolean
+          created_at: string
+          due_date: string | null
+          id: string
+          memo: string | null
+          name: string
+          owner_id: string
+          updated_at: string
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          completed?: boolean
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          memo?: string | null
+          name: string
+          owner_id?: string
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          completed?: boolean
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          memo?: string | null
+          name?: string
+          owner_id?: string
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: []
+      }
       recipe_ingredients: {
         Row: {
           amount: string | null
@@ -401,6 +491,7 @@ export type Database = {
           recipe_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: string | null
           created_at?: string
@@ -449,9 +540,10 @@ export type Database = {
           owner_id: string
           photo_id: string | null
           servings: string | null
-          steps: Json
+          steps: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -460,7 +552,7 @@ export type Database = {
           owner_id?: string
           photo_id?: string | null
           servings?: string | null
-          steps: Json
+          steps: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -471,7 +563,7 @@ export type Database = {
           owner_id?: string
           photo_id?: string | null
           servings?: string | null
-          steps?: Json
+          steps?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -483,42 +575,6 @@ export type Database = {
             referencedColumns: ["id", "owner_id"]
           },
         ]
-      }
-      preparation_tasks: {
-        Row: {
-          id: string
-          owner_id: string
-          name: string
-          due_date: string | null
-          memo: string | null
-          url: string | null
-          completed: boolean
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          owner_id?: string
-          name: string
-          due_date?: string | null
-          memo?: string | null
-          url?: string | null
-          completed?: boolean
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          owner_id?: string
-          name?: string
-          due_date?: string | null
-          memo?: string | null
-          url?: string | null
-          completed?: boolean
-          created_at?: string
-          updated_at?: string
-        }
-        Relationships: []
       }
       shopping_items: {
         Row: {
@@ -533,6 +589,7 @@ export type Database = {
           updated_at: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string
@@ -562,38 +619,50 @@ export type Database = {
       sleep_logs: {
         Row: {
           bed_time: string | null
+          child_id: string
           created_at: string
           date: string
           id: string
           memo: string | null
-          naps: Json
+          naps: NonNullable<Json>
           owner_id: string
           updated_at: string
           wake_time: string | null
         }
+        ComputedFields: never
         Insert: {
           bed_time?: string | null
+          child_id?: string
           created_at?: string
           date: string
           id?: string
           memo?: string | null
-          naps?: Json
+          naps?: NonNullable<Json>
           owner_id?: string
           updated_at?: string
           wake_time?: string | null
         }
         Update: {
           bed_time?: string | null
+          child_id?: string
           created_at?: string
           date?: string
           id?: string
           memo?: string | null
-          naps?: Json
+          naps?: NonNullable<Json>
           owner_id?: string
           updated_at?: string
           wake_time?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "sleep_logs_child_id_owner_id_fkey"
+            columns: ["child_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "children"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
       }
     }
     Views: {
@@ -613,6 +682,46 @@ export type Database = {
           caution_since: string | null
           caution_tag: boolean
           check_note: string | null
+          child_id: string
+          created_at: string
+          first_tried_date: string | null
+          food_group: string
+          id: string
+          is_default: boolean
+          manual_first_tried_date: string | null
+          manual_tried: boolean
+          memo: string | null
+          name: string
+          name_key: string | null
+          owner_id: string
+          preference: string | null
+          reaction_date: string | null
+          status: string
+          symptom_note: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "foods"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      add_food_for_child: {
+        Args: {
+          already_tried?: boolean
+          first_tried_date?: string
+          food_group: string
+          memo?: string
+          name: string
+          p_child_id: string
+          preference?: string
+        }
+        Returns: {
+          caution_since: string | null
+          caution_tag: boolean
+          check_note: string | null
+          child_id: string
           created_at: string
           first_tried_date: string | null
           food_group: string
@@ -643,6 +752,7 @@ export type Database = {
           caution_since: string | null
           caution_tag: boolean
           check_note: string | null
+          child_id: string
           created_at: string
           first_tried_date: string | null
           food_group: string
@@ -671,22 +781,60 @@ export type Database = {
         Args: { date: string; id: string; meal_type: string }
         Returns: Json
       }
+      copy_meal_entry_versioned: {
+        Args: {
+          date: string
+          id: string
+          meal_type: string
+          p_child_id: string
+          p_expected_updated_at: string
+        }
+        Returns: Json
+      }
       delete_all_data: {
         Args: { expected_owner_id: string }
         Returns: undefined
       }
+      delete_child_records: {
+        Args: { expected_owner_id: string; target_child_id: string }
+        Returns: string
+      }
       delete_meal_entry: { Args: { id: string }; Returns: undefined }
-      export_backup: { Args: never; Returns: Json }
+      delete_meal_entry_versioned: {
+        Args: { id: string; p_child_id: string; p_expected_updated_at: string }
+        Returns: undefined
+      }
+      export_backup: { Args: Record<PropertyKey, never>; Returns: Json }
+      export_family_backup: { Args: Record<PropertyKey, never>; Returns: Json }
       food_meal_counts: {
-        Args: never
+        Args: Record<PropertyKey, never>
+        Returns: {
+          eaten_count: number
+          food_id: string
+        }[]
+      }
+      food_meal_counts_for_child: {
+        Args: { p_child_id: string }
         Returns: {
           eaten_count: number
           food_id: string
         }[]
       }
       import_backup: { Args: { payload: Json }; Returns: undefined }
+      import_backup_rows: { Args: { payload: Json }; Returns: undefined }
       move_meal_entry: {
         Args: { date: string; id: string; meal_type: string; uncheck: boolean }
+        Returns: Json
+      }
+      move_meal_entry_versioned: {
+        Args: {
+          date: string
+          id: string
+          meal_type: string
+          p_child_id: string
+          p_expected_updated_at: string
+          uncheck: boolean
+        }
         Returns: Json
       }
       owns_recipe_photo_path: { Args: { path: string }; Returns: boolean }
@@ -696,6 +844,7 @@ export type Database = {
           caution_since: string | null
           caution_tag: boolean
           check_note: string | null
+          child_id: string
           created_at: string
           first_tried_date: string | null
           food_group: string
@@ -724,12 +873,59 @@ export type Database = {
         Args: { food_ids: string[]; meal_entry_id?: string }
         Returns: Json
       }
+      register_first_child: {
+        Args: {
+          p_birth_date: string
+          p_nickname: string
+          p_profile_photo?: string
+        }
+        Returns: {
+          birth_date: string
+          created_at: string
+          id: string
+          nickname: string
+          owner_id: string
+          profile_photo: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "children"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      register_sibling: {
+        Args: {
+          p_birth_date: string
+          p_existing_child: string
+          p_id: string
+          p_nickname: string
+          p_profile_photo?: string
+        }
+        Returns: {
+          birth_date: string
+          created_at: string
+          id: string
+          nickname: string
+          owner_id: string
+          profile_photo: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "children"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       release_food_caution: {
         Args: { food_id: string; reason?: string }
         Returns: {
           caution_since: string | null
           caution_tag: boolean
           check_note: string | null
+          child_id: string
           created_at: string
           first_tried_date: string | null
           food_group: string
@@ -754,6 +950,22 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      require_meal_version: {
+        Args: {
+          p_child_id: string
+          p_expected_updated_at: string
+          p_id: string
+        }
+        Returns: undefined
+      }
+      require_withdrawal_otp: {
+        Args: { expected_owner_id: string }
+        Returns: undefined
+      }
+      restore_confirmed_backup: {
+        Args: { expected_owner_id: string; payload: Json }
+        Returns: undefined
+      }
       save_meal_entry: {
         Args: {
           date?: string
@@ -775,9 +987,40 @@ export type Database = {
           id?: string
           intake?: string
           meal_type?: string
-          menu_name?: string
           memo?: string
+          menu_name?: string
           recipes?: Json
+        }
+        Returns: Json
+      }
+      save_meal_for_child: {
+        Args: {
+          date?: string
+          eaten?: boolean
+          foods?: Json
+          id?: string
+          intake?: string
+          meal_type?: string
+          memo?: string
+          menu_name?: string
+          p_child_id: string
+          recipes?: Json
+        }
+        Returns: Json
+      }
+      save_meal_for_child_versioned: {
+        Args: {
+          date: string
+          eaten: boolean
+          foods: Json
+          id: string
+          intake?: string
+          meal_type: string
+          memo?: string
+          menu_name?: string
+          p_child_id: string
+          p_expected_updated_at: string
+          recipes: Json
         }
         Returns: Json
       }
@@ -794,7 +1037,11 @@ export type Database = {
         }
         Returns: string
       }
-      seed_default_foods: { Args: never; Returns: number }
+      seed_default_foods: { Args: Record<PropertyKey, never>; Returns: number }
+      seed_default_foods_for_child: {
+        Args: { p_child_id: string }
+        Returns: number
+      }
       set_food_caution: {
         Args: {
           check_note?: string
@@ -808,6 +1055,7 @@ export type Database = {
           caution_since: string | null
           caution_tag: boolean
           check_note: string | null
+          child_id: string
           created_at: string
           first_tried_date: string | null
           food_group: string
@@ -834,6 +1082,16 @@ export type Database = {
       }
       set_meal_eaten: { Args: { eaten: boolean; id: string }; Returns: Json }
       set_meal_status: { Args: { id: string; status: string }; Returns: Json }
+      set_meal_status_versioned: {
+        Args: {
+          id: string
+          p_child_id: string
+          p_expected_updated_at: string
+          status: string
+        }
+        Returns: Json
+      }
+      single_child_id: { Args: Record<PropertyKey, never>; Returns: string }
       update_food: {
         Args: {
           already_tried?: boolean
@@ -848,6 +1106,7 @@ export type Database = {
           caution_since: string | null
           caution_tag: boolean
           check_note: string | null
+          child_id: string
           created_at: string
           first_tried_date: string | null
           food_group: string
@@ -873,6 +1132,10 @@ export type Database = {
         }
       }
       valid_recipe_steps: { Args: { steps: Json }; Returns: boolean }
+      withdraw_account: {
+        Args: { expected_owner_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

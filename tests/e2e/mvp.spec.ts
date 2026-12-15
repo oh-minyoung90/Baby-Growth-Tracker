@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { test, expect, authenticate, day, labelDate, exported } from './fixtures.ts'
-import { replace, type Data } from './data.ts'
+import { exportedFamily, replace, type Data } from './data.ts'
 import { emptyBackup, exampleBackup } from '../../src/test/backupFixture.ts'
 import type { Page } from '@playwright/test'
 
@@ -74,6 +74,57 @@ test('로그인 가드, 첫 등록, 빈 화면과 홈 식단 입력', async ({ p
   await mealEditor.getByRole('button', { name: '취소', exact: true }).click()
   await expect(page).toHaveURL('http://127.0.0.1:4173/')
   await expect.poll(async () => (await exported(data)).data.foods.length).toBeGreaterThan(0)
+})
+
+test('두 기기의 첫 등록은 먼저 저장된 아이와 기본 음식만 남긴다', async ({
+  page,
+  browser,
+  data,
+}) => {
+  await replace(data, emptyBackup(data.owner))
+  const other = await browser.newContext()
+  try {
+    await authenticate(other, data)
+    const secondPage = await other.newPage()
+    const devices = [page, secondPage]
+    const profiles = [
+      { nickname: '첫기기', birth_date: '2026-01-08' },
+      { nickname: '다른기기', birth_date: '2026-02-09' },
+    ]
+    await Promise.all(
+      devices.map(async (device, i) => {
+        await device.goto('http://127.0.0.1:4173/setup')
+        await device.getByLabel('이름 또는 별명').fill(profiles[i].nickname)
+        await device.getByLabel('생년월일').fill(profiles[i].birth_date)
+      }),
+    )
+    const responses = devices.map((device) =>
+      device.waitForResponse(
+        (response) =>
+          response.url().endsWith('/rpc/register_first_child') &&
+          response.request().method() === 'POST',
+      ),
+    )
+    await Promise.all(
+      devices.map((device) => device.getByRole('button', { name: '시작하기' }).click()),
+    )
+    const attempts = await Promise.all(responses)
+    expect(attempts.filter((result) => result.ok())).toHaveLength(1)
+    const winner = profiles[attempts.findIndex((result) => result.ok())]
+    expect(await attempts.find((result) => !result.ok())!.json()).toMatchObject({
+      code: '23505',
+      message: 'first_child_exists',
+    })
+    for (const device of devices) {
+      await expect(device.getByRole('heading', { level: 1, name: winner.nickname })).toBeVisible()
+    }
+    const backup = await exported(data)
+    expect(backup.data.children).toHaveLength(1)
+    expect(backup.data.children[0]).toMatchObject(winner)
+    expect(backup.data.foods.length).toBeGreaterThan(0)
+  } finally {
+    await other.close()
+  }
 })
 
 test('키·몸무게: 빈 차트 → 검증 → 1건 → 수정·삭제', async ({ page, data }) => {
@@ -488,8 +539,9 @@ test('레시피 여러 줄·번호·사진 저장, 새 브라우저 유지, 재�
   await page.getByLabel('레시피 이름', { exact: true }).fill('검증 쌀죽 수정')
   await save(page)
   await expect(page.getByRole('heading', { name: '검증 쌀죽 수정', exact: true })).toBeVisible()
-  await page.goto(`/meals/recipes/${recipe.id}/edit`)
+  await page.getByRole('link', { name: '수정', exact: true }).click()
   await deleteRecord(page)
+  await expect(page).toHaveURL(/\/meals\/recipes$/)
   await expect.poll(async () => (await exported(data)).data.recipes.length).toBe(0)
 })
 
@@ -503,12 +555,12 @@ test('백업: 내려받기·잘못된 파일 차단·취소·전체 복원과 �
   const download = await waiting
   expect(download.suggestedFilename()).toMatch(/^baby-growth-backup-\d{8}\.json$/)
   const downloaded = JSON.parse(await readFile((await download.path())!, 'utf8'))
-  expect(isDeepStrictEqual(downloaded.data, (await exported(data)).data)).toBe(true)
+  expect(isDeepStrictEqual(downloaded.data, (await exportedFamily(data)).data)).toBe(true)
   await backup
     .getByLabel('가져올 백업 파일')
     .setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{') })
   await expect(backup.getByRole('alert')).toBeVisible()
-  expect(isDeepStrictEqual((await exported(data)).data, downloaded.data)).toBe(true)
+  expect(isDeepStrictEqual((await exportedFamily(data)).data, downloaded.data)).toBe(true)
   downloaded.data.children[0].nickname = '복원한검증아기'
   await backup.getByLabel('가져올 백업 파일').setInputFiles({
     name: 'restore.json',
@@ -517,14 +569,14 @@ test('백업: 내려받기·잘못된 파일 차단·취소·전체 복원과 �
   })
   await backup.getByRole('button', { name: '이 백업으로 가져오기', exact: true }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: '취소', exact: true }).click()
-  expect((await exported(data)).data.children[0].nickname).toBe('백업예시아기')
+  expect((await exportedFamily(data)).data.children[0].nickname).toBe('백업예시아기')
   await backup.getByRole('button', { name: '이 백업으로 가져오기', exact: true }).click()
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: '전체 바꾸고 가져오기', exact: true })
     .click()
   await expect(page).toHaveURL('http://127.0.0.1:4173/')
-  expect(isDeepStrictEqual((await exported(data)).data, downloaded.data)).toBe(true)
+  expect(isDeepStrictEqual((await exportedFamily(data)).data, downloaded.data)).toBe(true)
   await page.goto(`/meals/recipes/${fixture.data.recipes[0].id}`)
   await expect(page.getByText('사진 없음', { exact: false })).toBeVisible()
 })

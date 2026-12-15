@@ -13,7 +13,7 @@ import {
   type MealInput,
 } from './mealApi'
 import type { MealStatus } from './mealTypes'
-import { RECIPES_QUERY_KEY } from './useRecipes'
+import { RECIPES_QUERY_KEY } from './recipeApi'
 import { FOODS_QUERY_KEY } from './useFoods'
 
 export { MEALS_QUERY_KEY } from './mealApi'
@@ -34,7 +34,15 @@ export function useMealEntry(id: string | undefined) {
 export function useSaveMeal() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ input, id }: { input: MealInput; id?: string }) => saveMealEntry(input, id),
+    mutationFn: ({
+      input,
+      id,
+      updatedAt,
+    }: {
+      input: MealInput
+      id?: string
+      updatedAt?: string
+    }) => (updatedAt ? saveMealEntry(input, id, updatedAt) : saveMealEntry(input, id)),
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: MEALS_QUERY_KEY }),
@@ -58,7 +66,8 @@ export function useSaveMeal() {
 export function useDeleteMeal() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => deleteMealEntry(id),
+    mutationFn: ({ id, updatedAt }: { id: string; updatedAt?: string }) =>
+      updatedAt ? deleteMealEntry(id, updatedAt) : deleteMealEntry(id),
     onSuccess: () =>
       Promise.all([
         // 닫히기 전에 지운 기록의 조회가 다시 실행되지 않게 목록만 새로 불러온다.
@@ -75,7 +84,15 @@ export function useDeleteMeal() {
 export function useSetMealStatus() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: MealStatus }) => setMealStatus(id, status),
+    mutationFn: ({
+      id,
+      status,
+      updatedAt,
+    }: {
+      id: string
+      status: MealStatus
+      updatedAt?: string
+    }) => (updatedAt ? setMealStatus(id, status, updatedAt) : setMealStatus(id, status)),
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: MEALS_QUERY_KEY }),
@@ -91,28 +108,16 @@ export function useMoveMeal() {
       id,
       target,
       uncheck,
+      updatedAt,
     }: {
       id: string
       target: MealMoveTarget
       uncheck: boolean
-    }) => moveMealEntry(id, target, uncheck),
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: MEALS_QUERY_KEY }),
-        client.invalidateQueries({ queryKey: FOODS_QUERY_KEY }),
-      ]),
-    onError: (error) => {
-      if (error instanceof MealSaveError && ['duplicate', 'notFound'].includes(error.reason))
-        return client.invalidateQueries({ queryKey: MEALS_QUERY_KEY })
-    },
-  })
-}
-
-export function useCopyMeal() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, target }: { id: string; target: MealMoveTarget }) =>
-      copyMealEntry(id, target),
+      updatedAt?: string
+    }) =>
+      updatedAt
+        ? moveMealEntry(id, target, uncheck, updatedAt)
+        : moveMealEntry(id, target, uncheck),
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: MEALS_QUERY_KEY }),
@@ -121,7 +126,34 @@ export function useCopyMeal() {
     onError: (error) => {
       if (
         error instanceof MealSaveError &&
-        ['duplicate', 'notFound', 'staleItem'].includes(error.reason)
+        ['duplicate', 'notFound', 'conflict'].includes(error.reason)
+      )
+        return client.invalidateQueries({ queryKey: MEALS_QUERY_KEY })
+    },
+  })
+}
+
+export function useCopyMeal() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      target,
+      updatedAt,
+    }: {
+      id: string
+      target: MealMoveTarget
+      updatedAt?: string
+    }) => (updatedAt ? copyMealEntry(id, target, updatedAt) : copyMealEntry(id, target)),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: MEALS_QUERY_KEY }),
+        client.invalidateQueries({ queryKey: FOODS_QUERY_KEY }),
+      ]),
+    onError: (error) => {
+      if (
+        error instanceof MealSaveError &&
+        ['duplicate', 'notFound', 'staleItem', 'conflict'].includes(error.reason)
       )
         return Promise.all([
           client.invalidateQueries({ queryKey: MEALS_QUERY_KEY }),

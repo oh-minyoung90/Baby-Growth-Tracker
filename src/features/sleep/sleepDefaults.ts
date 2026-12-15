@@ -68,3 +68,11 @@ export function saveSleepDefaults(childId: string, defaults: SleepDefaults): voi
     window.localStorage.removeItem(key)
   }
 }
+
+export function clearSleepDefaults(childId: string) {
+  try {
+    localStorage.removeItem(storageKey(childId))
+  } catch {
+    // 서버 삭제 후 브라우저 저장소 정리는 가능한 경우에만 한다.
+  }
+}

@@ -1,3 +1,5 @@
+import { RecordConflictError } from './recordConflict'
+import { currentChildId } from './childSelection'
 import type { PostgrestError } from '@supabase/supabase-js'
 import type { Json, Tables } from '@/lib/database.types'
 import { dateErrorReason, violatedCheck } from '@/lib/dbErrors'
@@ -12,6 +14,7 @@ export interface Nap {
 /** 수면 기록 (F-10). 수면일당 1건 (FR-SLEEP-08) */
 export interface SleepLog {
   id: string
+  updatedAt?: string
   /** 수면일: 밤잠에 든 날 'YYYY-MM-DD' (BR-04) */
   date: string
   /** 날짜를 붙인 잠든 시각 'YYYY-MM-DDTHH:MM' */
@@ -22,7 +25,7 @@ export interface SleepLog {
   memo: string | null
 }
 
-export type SleepLogInput = Omit<SleepLog, 'id'>
+export type SleepLogInput = Omit<SleepLog, 'id' | 'updatedAt'>
 
 /** 저장 실패 이유. 화면은 이 값으로 안내 문구와 표시할 입력칸을 고른다 */
 export type SleepSaveErrorReason =
@@ -37,9 +40,12 @@ export class SleepSaveError extends Error {
   }
 }
 
-const COLUMNS = 'id, date, bed_time, wake_time, naps, memo'
+const COLUMNS = 'id, updated_at, date, bed_time, wake_time, naps, memo'
 
-type Row = Pick<Tables<'sleep_logs'>, 'id' | 'date' | 'bed_time' | 'wake_time' | 'naps' | 'memo'>
+type Row = Pick<
+  Tables<'sleep_logs'>,
+  'id' | 'updated_at' | 'date' | 'bed_time' | 'wake_time' | 'naps' | 'memo'
+>
 
 /** DB의 timestamp('2026-10-19T21:30:00')에서 초를 뺀다 */
 function toMinute(value: string): string {
@@ -61,6 +67,7 @@ function toSleepLog(row: Row): SleepLog {
   const naps = Array.isArray(row.naps) ? row.naps.filter(isNapJson) : []
   return {
     id: row.id,
+    updatedAt: row.updated_at,
     date: row.date,
     bedAt: row.bed_time && toMinute(row.bed_time),
     wakeAt: row.wake_time && toMinute(row.wake_time),
@@ -94,6 +101,7 @@ export async function fetchSleepLogs(): Promise<SleepLog[]> {
   const { data, error } = await supabase
     .from('sleep_logs')
     .select(COLUMNS)
+    .eq('child_id', currentChildId())
     .order('date', { ascending: false })
   if (error) throw error
   return data.map(toSleepLog)
@@ -103,25 +111,34 @@ export async function fetchSleepLogs(): Promise<SleepLog[]> {
 export async function createSleepLog(input: SleepLogInput): Promise<SleepLog> {
   const { data, error } = await supabase
     .from('sleep_logs')
-    .insert(toRow(input))
+    .insert({ ...toRow(input), child_id: currentChildId() })
     .select(COLUMNS)
     .single()
   if (error) throw toSaveError(error, input)
   return toSleepLog(data)
 }
 
-export async function updateSleepLog(id: string, input: SleepLogInput): Promise<SleepLog> {
-  const { data, error } = await supabase
+export async function updateSleepLog(
+  id: string,
+  input: SleepLogInput,
+  updatedAt?: string,
+): Promise<SleepLog> {
+  const query = supabase
     .from('sleep_logs')
     .update(toRow(input))
+    .eq('child_id', currentChildId())
     .eq('id', id)
-    .select(COLUMNS)
-    .single()
+  const scoped = updatedAt ? query.eq('updated_at', updatedAt) : query
+  const { data, error } = await scoped.select(COLUMNS).maybeSingle()
   if (error) throw toSaveError(error, input)
+  if (!data) throw new RecordConflictError()
   return toSleepLog(data)
 }
 
-export async function deleteSleepLog(id: string): Promise<void> {
-  const { error } = await supabase.from('sleep_logs').delete().eq('id', id)
+export async function deleteSleepLog(id: string, updatedAt?: string): Promise<void> {
+  const query = supabase.from('sleep_logs').delete().eq('child_id', currentChildId()).eq('id', id)
+  const scoped = updatedAt ? query.eq('updated_at', updatedAt) : query
+  const { data, error } = await scoped.select('id').maybeSingle()
   if (error) throw error
+  if (!data) throw new RecordConflictError()
 }

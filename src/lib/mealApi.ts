@@ -1,3 +1,4 @@
+import { currentChildId } from './childSelection'
 import type { PostgrestError, QueryData } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { Json } from './database.types'
@@ -18,6 +19,7 @@ export interface MealItem {
 }
 export interface MealEntry {
   id: string
+  updatedAt?: string
   date: string
   type: MealType
   eaten: boolean
@@ -28,7 +30,7 @@ export interface MealEntry {
   recipes: MealItem[]
 }
 
-export type MealInput = Omit<MealEntry, 'id'>
+export type MealInput = Omit<MealEntry, 'id' | 'updatedAt'>
 export interface MealSaveResult {
   id: string
   firstTriedFoods: { id: string; name: string }[]
@@ -42,6 +44,7 @@ export type MealSaveErrorReason =
   | 'selection'
   | 'staleItem'
   | 'notFound'
+  | 'conflict'
   | 'network'
 export class MealSaveError extends Error {
   readonly reason: MealSaveErrorReason
@@ -55,13 +58,15 @@ const selectMeals = () =>
   supabase
     .from('meal_entries')
     .select(
-      'id, date, meal_type, eaten, intake, memo, menu_name, meal_entry_foods(food_id, food_name, position), meal_entry_recipes(recipe_id, recipe_name, position)',
+      'id, updated_at, date, meal_type, eaten, intake, memo, menu_name, meal_entry_foods(food_id, food_name, position), meal_entry_recipes(recipe_id, recipe_name, position)',
     )
+    .eq('child_id', currentChildId())
 type MealRow = QueryData<ReturnType<typeof selectMeals>>[number]
 function toMeal(row: MealRow): MealEntry {
   if (!isMealType(row.meal_type)) throw new Error('식단의 끼니 값이 올바르지 않습니다')
   return {
     id: row.id,
+    updatedAt: row.updated_at,
     date: row.date,
     type: row.meal_type,
     eaten: row.eaten,
@@ -92,6 +97,7 @@ export async function fetchMealEntry(id: string): Promise<MealEntry | null> {
 }
 
 function toSaveError(error: PostgrestError): MealSaveError {
+  if (error.code === 'PT409') return new MealSaveError('conflict')
   if (error.code === '23505') return new MealSaveError('duplicate')
   if (error.code === '22007')
     return new MealSaveError(error.message.includes('생년월일') ? 'beforeBirth' : 'futureDate')
@@ -106,8 +112,13 @@ function toSaveError(error: PostgrestError): MealSaveError {
 }
 
 /** 칸 저장과 상태 재계산은 T-40 RPC 한 번으로 처리한다. 빈 메모·ID도 명시적으로 보낸다. */
-export async function saveMealEntry(input: MealInput, id?: string): Promise<MealSaveResult> {
-  const { data, error } = await supabase.rpc('save_meal_entry_with_menu', {
+export async function saveMealEntry(
+  input: MealInput,
+  id?: string,
+  updatedAt?: string,
+): Promise<MealSaveResult> {
+  const args = {
+    p_child_id: currentChildId(),
     id,
     date: input.date,
     meal_type: input.type,
@@ -117,7 +128,14 @@ export async function saveMealEntry(input: MealInput, id?: string): Promise<Meal
     intake: input.intake ?? undefined,
     memo: input.memo ?? undefined,
     menu_name: input.menuName ?? undefined,
-  })
+  }
+  const { data, error } = await (id && updatedAt
+    ? supabase.rpc('save_meal_for_child_versioned', {
+        ...args,
+        id,
+        p_expected_updated_at: updatedAt,
+      })
+    : supabase.rpc('save_meal_for_child', args))
   if (error) throw toSaveError(error)
   return parseMealResult(data)
 }
@@ -145,16 +163,28 @@ function parseMealResult(data: Json): MealSaveResult {
   return { id: data.id, firstTriedFoods }
 }
 
-export async function deleteMealEntry(id: string): Promise<void> {
-  const { error } = await supabase.rpc('delete_meal_entry', { id })
+export async function deleteMealEntry(id: string, updatedAt?: string): Promise<void> {
+  const { error } = await (updatedAt
+    ? supabase.rpc('delete_meal_entry_versioned', versionArgs(id, updatedAt))
+    : supabase.rpc('delete_meal_entry', { id }))
   if (error) throw toSaveError(error)
 }
 
 /** 식사 상태만 바꾸고 음식 상태를 함께 재계산한다. */
-export async function setMealStatus(id: string, status: MealStatus): Promise<MealSaveResult> {
-  const { data, error } = await supabase.rpc('set_meal_status', { id, status })
+export async function setMealStatus(
+  id: string,
+  status: MealStatus,
+  updatedAt?: string,
+): Promise<MealSaveResult> {
+  const { data, error } = await (updatedAt
+    ? supabase.rpc('set_meal_status_versioned', { ...versionArgs(id, updatedAt), status })
+    : supabase.rpc('set_meal_status', { id, status }))
   if (error) throw toSaveError(error)
   return parseMealResult(data)
+}
+
+function versionArgs(id: string, updatedAt: string) {
+  return { id, p_child_id: currentChildId(), p_expected_updated_at: updatedAt }
 }
 
 export interface MealMoveTarget {
@@ -167,24 +197,26 @@ export async function moveMealEntry(
   id: string,
   target: MealMoveTarget,
   uncheck: boolean,
+  updatedAt?: string,
 ): Promise<MealSaveResult> {
-  const { data, error } = await supabase.rpc('move_meal_entry', {
-    id,
-    date: target.date,
-    meal_type: target.type,
-    uncheck,
-  })
+  const args = { id, date: target.date, meal_type: target.type, uncheck }
+  const { data, error } = await (updatedAt
+    ? supabase.rpc('move_meal_entry_versioned', { ...args, ...versionArgs(id, updatedAt) })
+    : supabase.rpc('move_meal_entry', args))
   if (error) throw toSaveError(error)
   return parseMealResult(data)
 }
 
 /** 원본을 유지하고 음식·레시피·메모만 새 계획으로 복사한다. */
-export async function copyMealEntry(id: string, target: MealMoveTarget): Promise<MealSaveResult> {
-  const { data, error } = await supabase.rpc('copy_meal_entry', {
-    id,
-    date: target.date,
-    meal_type: target.type,
-  })
+export async function copyMealEntry(
+  id: string,
+  target: MealMoveTarget,
+  updatedAt?: string,
+): Promise<MealSaveResult> {
+  const args = { id, date: target.date, meal_type: target.type }
+  const { data, error } = await (updatedAt
+    ? supabase.rpc('copy_meal_entry_versioned', { ...args, ...versionArgs(id, updatedAt) })
+    : supabase.rpc('copy_meal_entry', args))
   if (error) throw toSaveError(error)
   return parseMealResult(data)
 }

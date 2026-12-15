@@ -6,6 +6,7 @@ import { DeleteAllSection } from './DeleteAllSection'
 import { BackupSection } from './BackupSection'
 import { AccountSection } from './AccountSection'
 import { ChildSection } from './ChildSection'
+import { PrivacyLinks } from './PrivacyLinks'
 import { ThemeModeSelector } from './ThemeModeSelector'
 
 export function SettingsPage() {
@@ -31,6 +32,7 @@ export function SettingsPage() {
         <BackupSection onBusyChange={setBusy} />
         <DeleteAllSection onBusyChange={setBusy} />
         <AccountSection />
+        {!busy && <PrivacyLinks />}
       </fieldset>
     </Page>
   )

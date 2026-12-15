@@ -15,6 +15,7 @@ beforeAll(async () => {
   a = await createUserClient('A')
   b = await createUserClient('B')
   await ensureChild(a.client, a.userId)
+  await ensureChild(b.client, b.userId)
 })
 afterEach(async () => {
   for (const table of ['meal_entries', 'recipes', 'photos', 'foods'] as const) {

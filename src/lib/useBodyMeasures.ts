@@ -21,8 +21,20 @@ export function useBodyMeasures() {
 export function useSaveBodyMeasure() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, input }: { id?: string; input: BodyMeasureInput }) =>
-      id ? updateBodyMeasure(id, input) : createBodyMeasure(input),
+    mutationFn: ({
+      id,
+      input,
+      updatedAt,
+    }: {
+      id?: string
+      input: BodyMeasureInput
+      updatedAt?: string
+    }) =>
+      id
+        ? updatedAt
+          ? updateBodyMeasure(id, input, updatedAt)
+          : updateBodyMeasure(id, input)
+        : createBodyMeasure(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: BODY_MEASURES_QUERY_KEY }),
   })
 }
@@ -30,7 +42,8 @@ export function useSaveBodyMeasure() {
 export function useDeleteBodyMeasure() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => deleteBodyMeasure(id),
+    mutationFn: ({ id, updatedAt }: { id: string; updatedAt?: string }) =>
+      updatedAt ? deleteBodyMeasure(id, updatedAt) : deleteBodyMeasure(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: BODY_MEASURES_QUERY_KEY }),
   })
 }

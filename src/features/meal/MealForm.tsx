@@ -4,6 +4,7 @@ import { useController, useForm, useWatch } from 'react-hook-form'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ChoiceChips } from '@/components/ChoiceChips'
 import { DeleteRecordButton } from '@/components/DeleteRecordButton'
+import { RecordConflictNotice } from '@/components/RecordConflictNotice'
 import { ErrorBanner } from '@/components/ErrorBanner'
 import { FieldError } from '@/components/form/Field'
 import { TextField } from '@/components/form/TextField'
@@ -51,6 +52,8 @@ export function MealForm({
   const [confirmedValues, setConfirmedValues] = useState<MealFormOutput | null>(null)
   const save = useSaveMeal()
   const remove = useDeleteMeal()
+  const [updatedAt] = useState(initial?.updatedAt)
+  const [conflict, setConflict] = useState(false)
   const [failed, setFailed] = useState<'save' | 'delete' | null>(null)
   const [creatingItem, setCreatingItem] = useState(false)
   const future = date > todayString()
@@ -103,7 +106,8 @@ export function MealForm({
       return
     }
     const reason = error.reason
-    if (reason === 'beforeBirth') setError('date', { message: MEAL_MESSAGES.beforeBirth })
+    if (reason === 'conflict') setConflict(true)
+    else if (reason === 'beforeBirth') setError('date', { message: MEAL_MESSAGES.beforeBirth })
     else if (reason === 'futureDate') setError('status', { message: MEAL_MESSAGES.futureEaten })
     else if (reason === 'memoLength') setError('memo', { message: '500자까지 입력할 수 있어요' })
     else if (reason === 'menuLength')
@@ -113,12 +117,16 @@ export function MealForm({
     else setError('root', { message: MEAL_MESSAGES[reason] })
   }
   const persist = async (values: MealFormOutput) => {
-    if (busy || !warningsReady) return
+    if (conflict || busy || !warningsReady) return
     clearErrors('root')
     setFailed(null)
     onPendingChange(true)
     try {
-      const result = await save.mutateAsync({ id: initial?.id, input: { ...values, type } })
+      const result = await save.mutateAsync({
+        id: initial?.id,
+        input: { ...values, type },
+        updatedAt,
+      })
       notifyMealSaved(result)
       onDone()
     } catch (error) {
@@ -128,16 +136,16 @@ export function MealForm({
     }
   }
   const submit = handleSubmit(async (values) => {
-    if (busy || !warningsReady) return
+    if (conflict || busy || !warningsReady) return
     if (cautionFoods.length > 0) setConfirmedValues(values)
     else await persist(values)
   })
   const onDelete = async () => {
-    if (!initial) return
+    if (!initial || conflict) return
     setFailed(null)
     onPendingChange(true)
     try {
-      await remove.mutateAsync(initial.id)
+      await remove.mutateAsync({ id: initial.id, updatedAt })
       onDone()
     } catch (error) {
       onError(error, 'delete')
@@ -150,6 +158,7 @@ export function MealForm({
       <p className="rounded-button bg-soft px-3.5 py-3 text-sm font-bold text-soft-text">
         {formatDateLabel(date)} · {mealTypeLabel(type)}
       </p>
+      {conflict && <RecordConflictNotice />}
       <MealCautionNotice foods={cautionFoods} />
       {errors.date?.message && <FieldError>{errors.date.message}</FieldError>}
       {errors.root?.message && <FieldError>{errors.root.message}</FieldError>}
@@ -217,11 +226,11 @@ export function MealForm({
           <Button type="button" size="lg" variant="soft" onClick={onDone}>
             취소
           </Button>
-          <Button type="submit" size="lg" disabled={!warningsReady}>
+          <Button type="submit" size="lg" disabled={conflict || !warningsReady}>
             {save.isPending ? '저장하는 중…' : '저장'}
           </Button>
         </div>
-        {initial && (
+        {initial && !conflict && (
           <DeleteRecordButton
             onConfirm={() => void onDelete()}
             pending={busy}

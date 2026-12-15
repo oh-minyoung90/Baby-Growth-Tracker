@@ -150,6 +150,39 @@ describe('레시피 목록·상세·편집', () => {
     expect(screen.getByText('쌀을 씻어요')).toBeInTheDocument()
     expect(screen.getByText('뜨거워요')).toBeInTheDocument()
   })
+  it('형제의 연결 재료를 현재 아이 기준으로 표시하고 편집 저장에는 원래 연결을 유지한다', async () => {
+    const user = userEvent.setup()
+    vi.mocked(fetchRecipe).mockResolvedValue({
+      ...recipes[0],
+      ingredients: [
+        {
+          foodId: 'sibling-egg',
+          linkedFoodName: ' 달걀 '.normalize('NFD'),
+          name: '푼 달걀',
+          amount: '1개',
+        },
+        { foodId: null, name: '달걀', amount: null },
+      ],
+    })
+    renderApp('/meals/recipes/r1', auth)
+    expect(await screen.findAllByText('주의', { exact: true })).toHaveLength(1)
+    await user.click(screen.getByRole('link', { name: '수정' }))
+    expect(await screen.findByText('연결: 달걀')).toBeVisible()
+    expect(screen.getByText('주의', { exact: true })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    await waitFor(() =>
+      expect(saveRecipe).toHaveBeenCalledWith(
+        'r1',
+        expect.objectContaining({
+          ingredients: [
+            { foodId: 'sibling-egg', name: '푼 달걀', amount: '1개' },
+            { foodId: null, name: '달걀', amount: null },
+          ],
+        }),
+        false,
+      ),
+    )
+  })
   it('없는 상세는 접근 불가 안내를 보여준다', async () => {
     renderApp('/meals/recipes/missing', auth)
     expect(await screen.findByRole('alert')).toHaveTextContent('레시피를 찾을 수 없어요')

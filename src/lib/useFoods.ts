@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { RECIPES_QUERY_KEY } from './recipeApi'
 import {
   clearCautionTag,
   createFood,
@@ -19,21 +20,30 @@ export function useFoods() {
   return useQuery({ queryKey: FOODS_QUERY_KEY, queryFn: fetchFoods })
 }
 
+function useInvalidateFoodLinks() {
+  const client = useQueryClient()
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: FOODS_QUERY_KEY }),
+      client.invalidateQueries({ queryKey: RECIPES_QUERY_KEY }),
+    ])
+}
+
 /** 음식 저장. id가 있으면 수정, 없으면 새로 추가한다. 저장 후 목록을 다시 불러온다 */
 export function useSaveFood() {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateFoodLinks()
   return useMutation({
     mutationFn: ({ id, input }: { id?: string; input: FoodInput }) =>
       id ? updateFood(id, input) : createFood(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: FOODS_QUERY_KEY }),
+    onSuccess: invalidate,
   })
 }
 
 export function useDeleteFood() {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateFoodLinks()
   return useMutation({
     mutationFn: (id: string) => deleteFood(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: FOODS_QUERY_KEY }),
+    onSuccess: invalidate,
   })
 }
 
@@ -51,7 +61,7 @@ export function useSeedDefaultFoods() {
  * 두 번에 나눠 저장하므로 앞의 것만 저장되고 실패할 수 있어, 실패해도 목록을 다시 불러온다
  */
 export function useSaveCautionFood() {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateFoodLinks()
   return useMutation({
     mutationFn: async ({
       id,
@@ -65,7 +75,7 @@ export function useSaveCautionFood() {
       if (input) await updateFood(id, input)
       if (caution) await setFoodCaution(id, caution)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: FOODS_QUERY_KEY }),
+    onSettled: invalidate,
   })
 }
 

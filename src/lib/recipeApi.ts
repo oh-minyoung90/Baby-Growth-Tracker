@@ -1,7 +1,10 @@
 import type { Tables } from './database.types'
 import { supabase } from './supabase'
 
+export const RECIPES_QUERY_KEY = ['recipes'] as const
+
 export interface RecipeIngredient {
+  linkedFoodName?: string
   foodId: string | null
   name: string
   amount: string | null
@@ -19,12 +22,12 @@ export interface Recipe extends RecipeInput {
 }
 
 const COLUMNS =
-  'id,name,servings,steps,note,photo_id,recipe_ingredients(food_id,name,amount,position)'
+  'id,name,servings,steps,note,photo_id,recipe_ingredients(food_id,name,amount,position,linked_food:foods!recipe_ingredients_food_fkey(name))'
 type Row = Pick<Tables<'recipes'>, 'id' | 'name' | 'servings' | 'steps' | 'note' | 'photo_id'> & {
-  recipe_ingredients: Pick<
+  recipe_ingredients: (Pick<
     Tables<'recipe_ingredients'>,
     'food_id' | 'name' | 'amount' | 'position'
-  >[]
+  > & { linked_food: { name: string } | null })[]
 }
 function toRecipe(row: Row): Recipe {
   if (!Array.isArray(row.steps) || row.steps.some((step) => typeof step !== 'string'))
@@ -38,7 +41,12 @@ function toRecipe(row: Row): Recipe {
     photoId: row.photo_id,
     ingredients: [...row.recipe_ingredients]
       .sort((a, b) => a.position - b.position)
-      .map((i) => ({ foodId: i.food_id, name: i.name, amount: i.amount })),
+      .map((i) => ({
+        foodId: i.food_id,
+        linkedFoodName: i.linked_food?.name,
+        name: i.name,
+        amount: i.amount,
+      })),
   }
 }
 export async function fetchRecipes(): Promise<Recipe[]> {

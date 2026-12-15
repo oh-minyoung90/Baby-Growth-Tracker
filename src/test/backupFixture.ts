@@ -1,6 +1,6 @@
-import type { Backup } from '../lib/backupSchema'
+import type { LegacyBackup } from '../lib/backupSchema'
 export const BACKUP_TEST_OWNER = '00000000-0000-4000-8000-000000000001'
-export function emptyBackup(ownerId = BACKUP_TEST_OWNER): Backup {
+export function emptyBackup(ownerId = BACKUP_TEST_OWNER): LegacyBackup {
   return {
     schema_version: 3,
     exported_at: '2026-10-02T12:00:00Z',
@@ -24,7 +24,7 @@ export function emptyBackup(ownerId = BACKUP_TEST_OWNER): Backup {
   }
 }
 /** 전체 테이블·연결·사진 경로가 들어 있는 가명 예시. 실제 사용자 정보를 사용하지 않는다. */
-export function exampleBackup(ownerId = BACKUP_TEST_OWNER): Backup {
+export function exampleBackup(ownerId = BACKUP_TEST_OWNER): LegacyBackup {
   const backup = emptyBackup(ownerId),
     id = () => crypto.randomUUID(),
     stamp = { created_at: '2026-10-02T12:00:00Z', updated_at: '2026-10-02T12:00:00Z' }
