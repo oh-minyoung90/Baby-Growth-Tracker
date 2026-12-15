@@ -248,26 +248,37 @@ function SleepCard({
     >
       <QueryContent query={query}>
         {() => (
-          <div className="flex flex-wrap gap-x-4">
-            <SleepSummaryLink
-              label="밤잠"
-              date={yesterday}
-              log={lastNight}
-              value={
-                nightIncomplete
-                  ? '계산 불가'
-                  : nightMinutes === null
-                    ? '미기록'
-                    : formatDuration(nightMinutes)
-              }
-            />
-            <SleepSummaryLink
-              label="낮잠"
-              date={today}
-              log={todayLog}
-              value={napMinutes === null ? '미기록' : formatDuration(napMinutes)}
-            />
-          </div>
+          <>
+            <div className="flex flex-wrap gap-x-4">
+              <SleepSummaryLink
+                label="밤잠"
+                date={yesterday}
+                log={lastNight}
+                value={
+                  nightIncomplete
+                    ? '계산 불가'
+                    : nightMinutes === null
+                      ? '미기록'
+                      : formatDuration(nightMinutes)
+                }
+              />
+              <SleepSummaryLink
+                label="오늘 낮잠"
+                date={today}
+                log={todayLog}
+                value={napMinutes === null ? '미기록' : formatDuration(napMinutes)}
+              />
+            </div>
+            {napMinutes === null && lastNight && lastNight.naps.length > 0 && (
+              <Link
+                to={`/sleep/${lastNight.id}`}
+                className="inline-flex min-h-11 items-center gap-1 self-start rounded-input text-[13px] text-soft-text hover:underline focus-visible:underline"
+              >
+                어제 낮잠 기록 보기
+                <ChevronRight className="size-3.5" aria-hidden />
+              </Link>
+            )}
+          </>
         )}
       </QueryContent>
     </Card>
@@ -280,7 +291,7 @@ function SleepSummaryLink({
   log,
   value,
 }: {
-  label: '밤잠' | '낮잠'
+  label: '밤잠' | '오늘 낮잠'
   date: string
   log: SleepLog | undefined
   value: string
@@ -289,7 +300,7 @@ function SleepSummaryLink({
   return (
     <Link
       to={log ? `/sleep/${log.id}` : `/sleep/new?date=${date}`}
-      aria-label={`${label === '밤잠' ? '어젯밤 수면' : '오늘 낮잠'} ${missing ? '기록하기' : `수정, ${value}`}`}
+      aria-label={`${label === '밤잠' ? '어젯밤 수면' : label} ${missing ? '기록하기' : `수정, ${value}`}`}
       className="inline-flex min-h-11 items-center gap-1 rounded-input text-[13px] text-muted-foreground hover:underline focus-visible:underline"
     >
       {label} {value}

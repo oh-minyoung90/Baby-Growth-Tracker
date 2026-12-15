@@ -209,6 +209,9 @@ export function SleepForm({
         {isValidDateString(watchedDate) && (
           <p className="text-[13px] text-muted-foreground">
             {formatDateLabel(watchedDate)} 낮잠으로 기록돼요
+            {watchedDate < todayString() && result?.naps.length ? (
+              <span className="block">홈의 오늘 낮잠에는 오늘 기록이 표시돼요.</span>
+            ) : null}
           </p>
         )}
         {naps.fields.map((nap, index) => (
