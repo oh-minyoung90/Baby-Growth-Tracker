@@ -254,6 +254,7 @@ function SleepCard({
                 label="밤잠"
                 date={yesterday}
                 log={lastNight}
+                includeTodayNap
                 value={
                   nightIncomplete
                     ? '계산 불가'
@@ -290,16 +291,20 @@ function SleepSummaryLink({
   date,
   log,
   value,
+  includeTodayNap = false,
 }: {
   label: '밤잠' | '오늘 낮잠'
   date: string
   log: SleepLog | undefined
   value: string
+  includeTodayNap?: boolean
 }) {
   const missing = value === '미기록'
+  const params = new URLSearchParams(log ? {} : { date })
+  if (includeTodayNap) params.set('entry', 'home-night')
   return (
     <Link
-      to={log ? `/sleep/${log.id}` : `/sleep/new?date=${date}`}
+      to={{ pathname: `/sleep/${log?.id ?? 'new'}`, search: params.toString() }}
       aria-label={`${label === '밤잠' ? '어젯밤 수면' : label} ${missing ? '기록하기' : `수정, ${value}`}`}
       className="inline-flex min-h-11 items-center gap-1 rounded-input text-[13px] text-muted-foreground hover:underline focus-visible:underline"
     >

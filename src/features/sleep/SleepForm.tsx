@@ -33,16 +33,18 @@ import {
 import { NETWORK_ERROR_MESSAGES } from '@/lib/messages'
 import { notifySaved } from '@/lib/notify'
 import { SleepSaveError, type SleepLog, type SleepLogInput } from '@/lib/sleepApi'
-import { useDeleteSleepLog, useSaveSleepLog } from '@/lib/useSleepLogs'
+import { useDeleteSleepLog, useSaveHomeSleep, useSaveSleepLog } from '@/lib/useSleepLogs'
 import { SleepDefaultsSettings } from './SleepDefaultsSettings'
 import { getSleepDefaults, type SleepDefaults } from './sleepDefaults'
 import {
   MEMO_MAX,
   calculateSleepValues,
   emptySleepValues,
+  homeSleepChanges,
   serverFieldError,
   sleepSchema,
   toSleepFormValues,
+  type HomeNap,
   type SleepFormValues,
 } from './sleepSchema'
 
@@ -55,6 +57,7 @@ type FormControl = Control<SleepFormValues, unknown, SleepLogInput>
 export function SleepForm({
   childId,
   initial,
+  homeNap,
   date,
   onDateChange,
   dateHint,
@@ -64,6 +67,7 @@ export function SleepForm({
   childId: string
   /** 수정할 기록. 없으면 새 기록 */
   initial?: SleepLog
+  homeNap?: HomeNap
   /** 수면일 'YYYY-MM-DD' */
   date: string
   onDateChange: (date: string) => void
@@ -74,8 +78,12 @@ export function SleepForm({
   onDone: () => void
 }) {
   const save = useSaveSleepLog()
+  const saveHome = useSaveHomeSleep()
   const remove = useDeleteSleepLog()
-  const [updatedAt] = useState(initial?.updatedAt)
+  const [originalLog] = useState(initial)
+  const [originalHomeNap] = useState(homeNap)
+  const updatedAt = originalLog?.updatedAt
+  const saving = save.isPending || saveHome.isPending
   const [conflict, setConflict] = useState(false)
   const [failed, setFailed] = useState<'save' | 'delete' | null>(null)
 
@@ -86,10 +94,15 @@ export function SleepForm({
     setError,
     setValue,
     trigger,
-    formState: { isSubmitted, isSubmitting },
+    formState: { errors, isSubmitted, isSubmitting },
   } = useForm<SleepFormValues, unknown, SleepLogInput>({
-    resolver: zodResolver(sleepSchema(birthDate)),
-    defaultValues: initial ? toSleepFormValues(initial, date) : emptySleepValues(date),
+    resolver: zodResolver(sleepSchema(birthDate, originalHomeNap, originalLog)),
+    defaultValues: {
+      ...(initial ? toSleepFormValues(initial, date) : emptySleepValues(date)),
+      ...(originalHomeNap && {
+        naps: originalHomeNap.log ? toSleepFormValues(originalHomeNap.log).naps : [],
+      }),
+    },
   })
   const naps = useFieldArray({ control, name: 'naps' })
   const [watchedDate, bedTime, wakeTime, watchedNaps] = useWatch({
@@ -97,12 +110,11 @@ export function SleepForm({
     name: ['date', 'bedTime', 'wakeTime', 'naps'],
   })
   // 입력하는 동안 붙은 날짜와 총 수면을 바로 계산한다 (FR-SLEEP-03, 05)
-  const result = calculateSleepValues({
-    date: watchedDate,
-    bedTime,
-    wakeTime,
-    naps: watchedNaps,
-  })
+  const napDate = originalHomeNap?.date ?? watchedDate
+  const result = calculateSleepValues(
+    { date: watchedDate, bedTime, wakeTime, naps: watchedNaps },
+    originalHomeNap,
+  )
 
   function applyNightDefaults({ bedTime, wakeTime }: SleepDefaults) {
     setValue('bedTime', bedTime, { shouldDirty: true })
@@ -128,7 +140,12 @@ export function SleepForm({
     if (conflict) return
     setFailed(null)
     try {
-      await save.mutateAsync({ id: initial?.id, input, updatedAt })
+      if (originalHomeNap) {
+        const changes = homeSleepChanges(input, originalLog, originalHomeNap)
+        if (changes.length) await saveHome.mutateAsync(changes)
+      } else {
+        await save.mutateAsync({ id: initial?.id, input, updatedAt })
+      }
       notifySaved()
       onDone()
     } catch (error) {
@@ -162,9 +179,7 @@ export function SleepForm({
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       {/* 네트워크 오류: 입력값은 그대로 두고 다시 시도할 수 있게 한다 (기능요구사항서 3.4) */}
       {conflict && <RecordConflictNotice />}
-      {failed === 'save' && (
-        <ErrorBanner onRetry={() => void onSubmit()} retrying={save.isPending} />
-      )}
+      {failed === 'save' && <ErrorBanner onRetry={() => void onSubmit()} retrying={saving} />}
       {failed === 'delete' && (
         <ErrorBanner
           message={NETWORK_ERROR_MESSAGES.delete}
@@ -202,14 +217,14 @@ export function SleepForm({
         <div className="flex items-center justify-between gap-2">
           <h2 id="sl-naps-title" className="flex items-center gap-2 text-base font-bold">
             <Sun className="size-4.5 text-soft-text" aria-hidden />
-            낮잠
+            {originalHomeNap ? '오늘 낮잠' : '낮잠'}
           </h2>
           <ApplySleepDefaults childId={childId} kind="nap" onApply={applyNapDefaults} />
         </div>
-        {isValidDateString(watchedDate) && (
+        {isValidDateString(napDate) && (
           <p className="text-[13px] text-muted-foreground">
-            {formatDateLabel(watchedDate)} 낮잠으로 기록돼요
-            {watchedDate < todayString() && result?.naps.length ? (
+            {formatDateLabel(napDate)} 낮잠으로 기록돼요
+            {!originalHomeNap && napDate < todayString() && result?.naps.length ? (
               <span className="block">홈의 오늘 낮잠에는 오늘 기록이 표시돼요.</span>
             ) : null}
           </p>
@@ -222,6 +237,9 @@ export function SleepForm({
             onRemove={() => naps.remove(index)}
           />
         ))}
+        {errors.naps?.root?.message && (
+          <FieldError id="sl-naps-error">{errors.naps.root.message}</FieldError>
+        )}
         {/* 낮잠은 여러 번 입력할 수 있다 (FR-SLEEP-04) */}
         <button
           type="button"
@@ -249,11 +267,11 @@ export function SleepForm({
         <Button type="button" variant="soft" size="lg" onClick={onDone}>
           취소
         </Button>
-        <Button type="submit" size="lg" disabled={conflict || isSubmitting || save.isPending}>
-          {save.isPending ? '저장하는 중…' : '저장'}
+        <Button type="submit" size="lg" disabled={conflict || isSubmitting || saving}>
+          {saving ? '저장하는 중…' : '저장'}
         </Button>
       </FormActions>
-      {initial && !conflict && (
+      {initial && !originalHomeNap && !conflict && (
         <DeleteRecordButton onConfirm={() => void onDelete()} pending={remove.isPending} />
       )}
     </form>

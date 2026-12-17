@@ -9,6 +9,7 @@ import {
   createSleepLog,
   deleteSleepLog,
   fetchSleepLogs,
+  saveHomeSleep,
   updateSleepLog,
   type SleepLog,
 } from '@/lib/sleepApi'
@@ -24,6 +25,7 @@ vi.mock('@/lib/childApi', async (importOriginal) => ({
 vi.mock('@/lib/sleepApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/sleepApi')>()),
   fetchSleepLogs: vi.fn(),
+  saveHomeSleep: vi.fn(),
   createSleepLog: vi.fn(),
   updateSleepLog: vi.fn(),
   deleteSleepLog: vi.fn(),
@@ -91,6 +93,65 @@ function summary() {
 }
 
 describe('수면 기본 시간', () => {
+  it('홈 밤잠 화면의 낮잠은 오늘 날짜로 저장하고 기존 양쪽 기록을 보존한다', async () => {
+    const night: SleepLog = {
+      ...logs[0],
+      date: '2026-10-21',
+      bedAt: '2026-10-21T21:00',
+      wakeAt: '2026-10-22T06:30',
+      naps: [{ startAt: '2026-10-21T10:00', endAt: '2026-10-21T11:00' }],
+      updatedAt: '2026-10-22T10:00:00Z',
+    }
+    const today: SleepLog = {
+      ...logs[1],
+      date: '2026-10-22',
+      bedAt: '2026-10-22T22:00',
+      memo: '오늘 밤잠 메모',
+      updatedAt: '2026-10-22T11:00:00Z',
+    }
+    vi.mocked(fetchSleepLogs).mockResolvedValue([today, night])
+    vi.mocked(saveHomeSleep).mockImplementation(async (changes) =>
+      changes.map(({ previous, input }) => ({ id: previous!.id, ...input })),
+    )
+    saveSleepDefaults('c1', {
+      bedTime: '22:30',
+      wakeTime: '08:00',
+      napStart: '13:30',
+      napEnd: '14:40',
+    })
+    const { router } = await openFrom('/sleep/s2?entry=home-night')
+    expect(screen.getByRole('heading', { name: '오늘 낮잠' })).toBeVisible()
+    expect(screen.queryByLabelText('낮잠 1 시작')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '밤잠 기본시간 적용' }))
+    await userEvent.click(screen.getByRole('button', { name: '낮잠 기본시간 적용' }))
+    expect(summary()).toHaveTextContent('총 10시간 40분')
+    await userEvent.click(screen.getByRole('button', { name: /^저장$/ }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sleep'))
+    expect(saveHomeSleep).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(saveHomeSleep).mock.calls[0][0]).toEqual([
+      {
+        previous: night,
+        input: {
+          date: night.date,
+          bedAt: '2026-10-21T22:30',
+          wakeAt: '2026-10-22T08:00',
+          naps: night.naps,
+          memo: null,
+        },
+      },
+      {
+        previous: today,
+        input: {
+          date: today.date,
+          bedAt: today.bedAt,
+          wakeAt: today.wakeAt,
+          memo: today.memo,
+          naps: [{ startAt: '2026-10-22T13:30', endAt: '2026-10-22T14:40' }],
+        },
+      },
+    ])
+  })
+
   it.each([
     { path: '/sleep/new', id: 'new', date: '2026-10-21', wakeDate: '2026-10-22' },
     { path: '/sleep/s1', id: 's1', date: '2026-10-18', wakeDate: '2026-10-19' },

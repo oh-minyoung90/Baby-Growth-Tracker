@@ -6,7 +6,7 @@ import {
   type SleepError,
   type SleepResult,
 } from '@/domain/sleep'
-import type { SleepLog, SleepLogInput, SleepSaveErrorReason } from '@/lib/sleepApi'
+import type { SleepLog, SleepLogInput, SleepLogChange, SleepSaveErrorReason } from '@/lib/sleepApi'
 import { DATE_MESSAGES, maxLengthMessage, optionalText, recordDate } from '@/lib/validation'
 
 /**
@@ -28,6 +28,11 @@ export interface SleepFormValues {
   wakeTime: string
   naps: { start: string; end: string }[]
   memo: string
+}
+
+export interface HomeNap {
+  date: string
+  log?: SleepLog
 }
 
 /**
@@ -62,15 +67,38 @@ export function toSleepFormValues(log: SleepLog, date = log.date): SleepFormValu
  */
 export function calculateSleepValues(
   values: Pick<SleepFormValues, 'date' | 'bedTime' | 'wakeTime' | 'naps'>,
+  homeNap?: HomeNap,
 ): SleepResult | null {
   if (!isValidDateString(values.date)) return null
+  const naps = values.naps.map((nap) => ({ start: nap.start || null, end: nap.end || null }))
   try {
-    return calculateSleep({
+    const night = calculateSleep({
       sleepDate: values.date,
       bedTime: values.bedTime || null,
       wakeTime: values.wakeTime || null,
-      naps: values.naps.map((nap) => ({ start: nap.start || null, end: nap.end || null })),
+      naps: homeNap ? [] : naps,
     })
+    if (!homeNap) return night
+    const daytime = calculateSleep({
+      sleepDate: homeNap.date,
+      bedTime: homeNap.log?.bedAt?.slice(11, 16) ?? null,
+      wakeTime: null,
+      naps,
+    })
+    const errors = [
+      ...night.errors.filter(({ code }) => code !== 'EMPTY'),
+      ...daytime.errors.filter(({ code }) => code !== 'EMPTY'),
+    ]
+    if (!night.bedAt && !night.wakeAt && !daytime.naps.length && !errors.length) {
+      errors.push({ code: 'EMPTY' })
+    }
+    return {
+      ...night,
+      errors,
+      naps: daytime.naps,
+      napMinutes: daytime.napMinutes,
+      totalMinutes: night.totalMinutes === null ? null : night.totalMinutes + daytime.napMinutes,
+    }
   } catch {
     return null
   }
@@ -96,7 +124,7 @@ function errorPath(error: SleepError, naps: SleepFormValues['naps']): (string | 
   }
 }
 
-export function sleepSchema(birthDate: string) {
+export function sleepSchema(birthDate: string, homeNap?: HomeNap, initial?: SleepLog) {
   return z
     .object({
       date: recordDate({ birthDate }),
@@ -107,17 +135,48 @@ export function sleepSchema(birthDate: string) {
     })
     .superRefine((values, ctx) => {
       // 수면일이 올바르지 않으면 계산할 수 없다. 수면일 오류는 수면일 칸에서 안내한다
-      for (const error of calculateSleepValues(values)?.errors ?? []) {
+      const result = calculateSleepValues(values, homeNap)
+      for (const error of result?.errors ?? []) {
         ctx.addIssue({
           code: 'custom',
           path: errorPath(error, values.naps),
           message: sleepErrorMessage(error),
         })
       }
+      if (!homeNap || !result) return
+      const bedAt = result.bedAt
+      if (bedAt && initial?.naps.some(({ endAt }) => endAt > bedAt)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['bedTime'],
+          message: '잠든 시간이 전날 낮잠 시간과 겹쳐요',
+        })
+      }
+      if (values.memo && !result.bedAt && !result.wakeAt && !initial?.naps.length) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['memo'],
+          message: '이 메모를 저장하려면 밤잠 시간을 입력해 주세요',
+        })
+      }
+      const napLog = homeNap.log
+      if (
+        napLog?.naps.length &&
+        napLog.memo &&
+        !napLog.bedAt &&
+        !napLog.wakeAt &&
+        !result.naps.length
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['naps', 'root'],
+          message: '메모와 함께 저장된 낮잠이에요. 홈의 오늘 낮잠에서 기록을 삭제해 주세요',
+        })
+      }
     })
     .transform((values): SleepLogInput => {
       // 검증을 통과했으므로 수면일과 시각이 올바르다
-      const result = calculateSleepValues(values)
+      const result = calculateSleepValues(values, homeNap)
       return {
         date: values.date,
         bedAt: result?.bedAt ?? null,
@@ -127,6 +186,42 @@ export function sleepSchema(birthDate: string) {
         memo: values.memo,
       }
     })
+}
+
+/** 홈에서 편집한 항목만 날짜별로 저장한다. 각 날짜의 나머지 입력값은 해당 기록에서 가져온다. */
+export function homeSleepChanges(
+  input: SleepLogInput,
+  lastNight: SleepLog | undefined,
+  { date, log: today }: HomeNap,
+): SleepLogChange[] {
+  const changes: SleepLogChange[] = []
+  if (
+    input.bedAt !== (lastNight?.bedAt ?? null) ||
+    input.wakeAt !== (lastNight?.wakeAt ?? null) ||
+    input.memo !== (lastNight?.memo ?? null)
+  ) {
+    changes.push({ previous: lastNight, input: { ...input, naps: lastNight?.naps ?? [] } })
+  }
+
+  const oldNaps = today?.naps ?? []
+  if (
+    input.naps.length !== oldNaps.length ||
+    input.naps.some(
+      (nap, index) => nap.startAt !== oldNaps[index].startAt || nap.endAt !== oldNaps[index].endAt,
+    )
+  ) {
+    changes.push({
+      previous: today,
+      input: {
+        date,
+        naps: input.naps,
+        bedAt: today?.bedAt ?? null,
+        wakeAt: today?.wakeAt ?? null,
+        memo: today?.memo ?? null,
+      },
+    })
+  }
+  return changes
 }
 
 /** 서버(DB) 검증 실패를 화면 검증과 같은 입력칸·문구로 바꾼다 (FR-COM-13). 네트워크 오류는 null */
