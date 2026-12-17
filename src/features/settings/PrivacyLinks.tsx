@@ -15,7 +15,7 @@ export function PrivacyLinks() {
           to="/privacy"
           className="flex min-h-11 items-center underline-offset-4 hover:underline"
         >
-          개인정보 안내
+          개인정보 처리방침
         </Link>
       )}
       {pathname !== '/account-deletion' && (
