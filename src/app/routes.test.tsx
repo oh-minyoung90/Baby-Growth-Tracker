@@ -48,6 +48,18 @@ describe('로그인 여부에 따른 이동', () => {
   })
 })
 
+it('로그인 전에도 이메일로 문의하고 개인정보 안내에서 주소를 확인할 수 있다', async () => {
+  renderAt('/login', signedOut)
+  const mailLink = 'mailto:mybabylog.help@gmail.com'
+  expect(await screen.findByRole('link', { name: '이메일 문의' })).toHaveAttribute('href', mailLink)
+
+  await userEvent.click(screen.getByRole('link', { name: '개인정보 안내' }))
+  expect(await screen.findByRole('link', { name: 'mybabylog.help@gmail.com' })).toHaveAttribute(
+    'href',
+    mailLink,
+  )
+})
+
 describe('로그인 후 원래 가려던 화면으로 이동', () => {
   function renderLoginWithFrom(from: string) {
     return renderApp({ pathname: '/login', state: { from } }, signedIn).router
