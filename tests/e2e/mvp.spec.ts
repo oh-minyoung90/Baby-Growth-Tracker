@@ -41,6 +41,43 @@ async function closed(page: Page) {
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 
+async function setSleepDefaults(page: Page) {
+  await page.getByRole('button', { name: '기본 시간 설정', exact: true }).click()
+  const defaults = page.getByRole('dialog', { name: '수면 기본 시간 설정' })
+  await defaults.getByLabel('잠든 시간', { exact: true }).fill('22:30')
+  await defaults.getByLabel('일어난 시간', { exact: true }).fill('08:00')
+  await defaults.getByLabel('시작 시간', { exact: true }).fill('13:00')
+  await defaults.getByLabel('종료 시간', { exact: true }).fill('14:30')
+  await defaults.getByRole('button', { name: '기본 시간 저장' }).click()
+  await expect(defaults).toBeHidden()
+}
+
+async function seedTwoSleepDates(data: Data) {
+  const yesterday = day(-1)
+  const today = day()
+  const childId = (await data.client.from('children').select('id').single().throwOnError()).data.id
+  await data.client
+    .from('sleep_logs')
+    .insert([
+      {
+        child_id: childId,
+        date: yesterday,
+        bed_time: `${yesterday}T21:30`,
+        wake_time: `${today}T07:00`,
+        naps: [{ start: `${yesterday}T12:00`, end: `${yesterday}T13:00` }],
+        memo: '어제 메모',
+      },
+      {
+        child_id: childId,
+        date: today,
+        bed_time: `${today}T22:00`,
+        naps: [{ start: `${today}T10:00`, end: `${today}T10:30` }],
+        memo: '오늘 메모',
+      },
+    ])
+    .throwOnError()
+}
+
 test('로그인 가드, 첫 등록, 빈 화면과 홈 식단 입력', async ({ page, browser, data }) => {
   const anonymous = await browser.newContext()
   try {
@@ -246,14 +283,7 @@ test('홈에서 밤잠과 오늘 낮잠의 기본 시간을 한 번에 저장하
   const sleep = page.getByRole('region', { name: '오늘의 수면' })
   await sleep.getByRole('link', { name: '어젯밤 수면 기록하기' }).click()
   await expect(page.getByLabel('수면일', { exact: true })).toHaveValue(yesterday)
-  await page.getByRole('button', { name: '기본 시간 설정', exact: true }).click()
-  const defaults = page.getByRole('dialog', { name: '수면 기본 시간 설정' })
-  await defaults.getByLabel('잠든 시간', { exact: true }).fill('22:30')
-  await defaults.getByLabel('일어난 시간', { exact: true }).fill('08:00')
-  await defaults.getByLabel('시작 시간', { exact: true }).fill('13:00')
-  await defaults.getByLabel('종료 시간', { exact: true }).fill('14:30')
-  await defaults.getByRole('button', { name: '기본 시간 저장' }).click()
-  await expect(defaults).toBeHidden()
+  await setSleepDefaults(page)
 
   await page.getByRole('button', { name: '밤잠 기본시간 적용' }).click()
   await page.getByRole('button', { name: '낮잠 기본시간 적용' }).click()
@@ -287,6 +317,69 @@ test('홈에서 밤잠과 오늘 낮잠의 기본 시간을 한 번에 저장하
   await expect(page.getByLabel('수면일', { exact: true })).toHaveValue(today)
   await expect(page.getByLabel('낮잠 1 시작')).toHaveValue('13:00')
   await expect(page.getByLabel('낮잠 1 끝')).toHaveValue('14:30')
+})
+
+test('홈 수면 기존 기록 보존과 낮잠부터 반복 적용 (SLEEP-05, SLEEP-06)', async ({ page, data }) => {
+  await seedTwoSleepDates(data)
+  await page.goto('/')
+  const sleep = page.getByRole('region', { name: '오늘의 수면' })
+  await sleep.getByRole('link', { name: '어젯밤 수면 수정, 9시간 30분' }).click()
+  await expect(page.getByLabel('낮잠 1 시작')).toHaveValue('10:00')
+  await setSleepDefaults(page)
+  const nap = page.getByRole('button', { name: '낮잠 기본시간 적용' })
+  await nap.click()
+  await nap.click()
+  await page.getByRole('button', { name: '밤잠 기본시간 적용' }).click()
+  await expect(page.getByLabel('낮잠 2 시작')).toHaveValue('13:00')
+  await expect(page.getByLabel('낮잠 3 시작')).toHaveCount(0)
+  await save(page)
+  await expect(sleep.getByText('총 11시간 30분')).toBeVisible()
+  await page.reload()
+  await expect(sleep.getByText('총 11시간 30분')).toBeVisible()
+
+  const logs = (await exportedFamily(data)).data.sleep_logs
+  expect(logs).toHaveLength(2)
+  expect(logs.find((log) => log.date === day(-1))).toMatchObject({
+    bed_time: expect.stringContaining(`${day(-1)}T22:30`),
+    wake_time: expect.stringContaining(`${day()}T08:00`),
+    naps: [{ start: `${day(-1)}T12:00`, end: `${day(-1)}T13:00` }],
+    memo: '어제 메모',
+  })
+  expect(logs.find((log) => log.date === day())).toMatchObject({
+    bed_time: expect.stringContaining(`${day()}T22:00`),
+    wake_time: null,
+    naps: [
+      { start: `${day()}T10:00`, end: `${day()}T10:30` },
+      { start: `${day()}T13:00`, end: `${day()}T14:30` },
+    ],
+    memo: '오늘 메모',
+  })
+})
+
+test('홈 수면 저장 중 오늘 기록이 변경되면 어제 기록도 롤백한다 (SLEEP-07)', async ({
+  page,
+  data,
+}) => {
+  await seedTwoSleepDates(data)
+  await page.goto('/')
+  await page.getByRole('link', { name: '어젯밤 수면 수정, 9시간 30분' }).click()
+  await setSleepDefaults(page)
+  await page.getByRole('button', { name: '밤잠 기본시간 적용' }).click()
+  await page.getByRole('button', { name: '낮잠 기본시간 적용' }).click()
+  await page.getByLabel('메모', { exact: true }).fill('저장하지 못한 메모')
+
+  // 다른 기기의 쓰기를 재현한다. 오늘 행의 버전만 바뀌고 어제 행은 그대로다.
+  await data.client
+    .from('sleep_logs')
+    .update({ memo: '다른 기기 메모' })
+    .eq('date', day())
+    .throwOnError()
+  const before = (await exportedFamily(data)).data.sleep_logs
+  await save(page)
+  await expect(page.getByRole('button', { name: '최신 기록 불러오기' })).toBeVisible()
+  expect((await exportedFamily(data)).data.sleep_logs).toEqual(before)
+  await expect(page.getByLabel('잠든 시간', { exact: true })).toHaveValue('22:30')
+  await expect(page.getByLabel('낮잠 2 시작')).toHaveValue('13:00')
 })
 
 test('음식 추가·수정과 알러지 지정·해제 이력', async ({ page, data }) => {
