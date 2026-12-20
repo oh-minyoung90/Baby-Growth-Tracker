@@ -3,6 +3,7 @@ import {
   createSleepLog,
   deleteSleepLog,
   fetchSleepLogs,
+  saveHomeSleep,
   updateSleepLog,
   type SleepLog,
   type SleepLogInput,
@@ -58,5 +59,24 @@ export function useDeleteSleepLog() {
     mutationFn: ({ id, updatedAt }: { id: string; updatedAt?: string }) =>
       updatedAt ? deleteSleepLog(id, updatedAt) : deleteSleepLog(id),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: SLEEP_LOGS_QUERY_KEY }),
+  })
+}
+
+export function useSaveHomeSleep() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: saveHomeSleep,
+    onSuccess: (saved, changes) => {
+      const dates = new Set(changes.map(({ input }) => input.date))
+      queryClient.setQueryData<SleepLog[]>(
+        SLEEP_LOGS_QUERY_KEY,
+        (logs) =>
+          logs &&
+          [...saved, ...logs.filter((log) => !dates.has(log.date))].sort((a, b) =>
+            b.date.localeCompare(a.date),
+          ),
+      )
+      void queryClient.invalidateQueries({ queryKey: SLEEP_LOGS_QUERY_KEY })
+    },
   })
 }

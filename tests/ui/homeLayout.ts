@@ -288,6 +288,8 @@ export async function exerciseHomeLayout(page: Page, empty = false, partialMeals
     await page.getByLabel('수면일', { exact: true }).waitFor()
     assert.equal(await page.getByLabel('수면일', { exact: true }).inputValue(), '2026-11-17')
     assert.equal(new URL(page.url()).pathname, '/sleep/sleep-fixture')
+    await page.getByRole('heading', { name: '오늘 낮잠', exact: true }).waitFor()
+    assert.equal(await page.getByLabel('낮잠 1 끝', { exact: true }).inputValue(), '14:20')
     await page.getByRole('button', { name: '취소', exact: true }).click()
     await page.waitForURL('http://127.0.0.1:4180/')
     await page.getByRole('link', { name: /^오늘 낮잠 수정/ }).click()

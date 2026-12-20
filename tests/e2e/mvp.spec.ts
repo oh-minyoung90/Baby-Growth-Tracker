@@ -239,10 +239,7 @@ test('수면: 어제 기본값, 시간 오류, 자정 이후 밤잠·낮잠 합�
   await expect(page.getByText('아직 수면 기록이 없어요', { exact: true })).toBeVisible()
 })
 
-test('수면 기본 시간으로 밤잠과 낮잠을 함께 저장하고 홈에서 날짜를 구분한다', async ({
-  page,
-  data,
-}) => {
+test('홈에서 밤잠과 오늘 낮잠의 기본 시간을 한 번에 저장하고 다시 연다', async ({ page, data }) => {
   const yesterday = day(-1)
   const today = day()
   await page.goto('/')
@@ -261,30 +258,35 @@ test('수면 기본 시간으로 밤잠과 낮잠을 함께 저장하고 홈에�
   await page.getByRole('button', { name: '밤잠 기본시간 적용' }).click()
   await page.getByRole('button', { name: '낮잠 기본시간 적용' }).click()
   await expect(page.getByRole('region', { name: '총 수면 시간' })).toContainText('총 11시간')
-  await expect(page.getByText('홈의 오늘 낮잠에는 오늘 기록이 표시돼요.')).toBeVisible()
+  await expect(page.getByText(`${labelDate(today)} 낮잠으로 기록돼요`)).toBeVisible()
   await save(page)
   await expect(page).toHaveURL('http://127.0.0.1:4173/')
 
   const logs = (await exportedFamily(data)).data.sleep_logs
-  expect(logs).toHaveLength(1)
-  expect(logs[0]).toMatchObject({
+  expect(logs).toHaveLength(2)
+  const night = logs.find((log) => log.date === yesterday)
+  expect(night).toMatchObject({
     date: yesterday,
-    naps: [{ start: `${yesterday}T13:00`, end: `${yesterday}T14:30` }],
+    bed_time: expect.stringContaining(`${yesterday}T22:30`),
+    wake_time: expect.stringContaining(`${today}T08:00`),
+    naps: [],
+  })
+  expect(logs.find((log) => log.date === today)).toMatchObject({
+    bed_time: null,
+    wake_time: null,
+    naps: [{ start: `${today}T13:00`, end: `${today}T14:30` }],
   })
   await page.reload()
-  await expect(sleep.getByText('오늘 낮잠 미기록')).toBeVisible()
-  await sleep.getByRole('link', { name: '어제 낮잠 기록 보기' }).click()
-  await expect(page.getByLabel('낮잠 1 시작', { exact: true })).toHaveValue('13:00')
-  await expect(page.getByLabel('낮잠 1 끝', { exact: true })).toHaveValue('14:30')
+  await expect(sleep.getByText('총 11시간')).toBeVisible()
+  await sleep.getByRole('link', { name: '어젯밤 수면 수정, 9시간 30분' }).click()
+  await expect(page.getByLabel('수면일', { exact: true })).toHaveValue(yesterday)
+  await expect(page.getByLabel('낮잠 1 시작')).toHaveValue('13:00')
   await page.getByRole('button', { name: '취소', exact: true }).click()
 
-  await sleep.getByRole('link', { name: '오늘 낮잠 기록하기' }).click()
+  await sleep.getByRole('link', { name: '오늘 낮잠 수정, 1시간 30분' }).click()
   await expect(page.getByLabel('수면일', { exact: true })).toHaveValue(today)
-  await page.getByRole('button', { name: '낮잠 기본시간 적용' }).click()
-  await save(page)
-  await expect(sleep.getByRole('link', { name: '오늘 낮잠 수정, 1시간 30분' })).toBeVisible()
-  await expect(sleep.getByText('총 11시간')).toBeVisible()
-  await expect(sleep.getByRole('link', { name: '어제 낮잠 기록 보기' })).toHaveCount(0)
+  await expect(page.getByLabel('낮잠 1 시작')).toHaveValue('13:00')
+  await expect(page.getByLabel('낮잠 1 끝')).toHaveValue('14:30')
 })
 
 test('음식 추가·수정과 알러지 지정·해제 이력', async ({ page, data }) => {

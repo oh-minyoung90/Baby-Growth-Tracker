@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router'
 import { ErrorBanner } from '@/components/ErrorBanner'
 import { FormPage } from '@/components/FormPage'
 import { ListLoading } from '@/components/ListLoading'
-import { isValidDateString } from '@/domain/date'
+import { isValidDateString, todayString, yesterdayString } from '@/domain/date'
 import { NETWORK_ERROR_MESSAGES } from '@/lib/messages'
 import type { SleepLog } from '@/lib/sleepApi'
 import { useChild } from '@/lib/useChild'
@@ -67,6 +67,7 @@ export function SleepFormPage() {
       }
       logs={logs.data}
       birthDate={child.birthDate}
+      fromHomeNight={params.get('entry') === 'home-night'}
       onDone={goBack}
     />
   )
@@ -84,6 +85,7 @@ function SleepEditor({
   initialDate,
   logs,
   birthDate,
+  fromHomeNight,
   onDone,
 }: {
   childId: string
@@ -92,27 +94,34 @@ function SleepEditor({
   initialDate: string
   logs: SleepLog[]
   birthDate: string
+  fromHomeNight: boolean
   onDone: () => void
 }) {
   const [date, setDate] = useState(initialDate)
   const atDate = logs.find((log) => log.date === date)
   const target = atDate ?? opened
+  const today = todayString()
+  const homeNap =
+    fromHomeNight && date === yesterdayString() && date >= birthDate
+      ? { date: today, log: logs.find((log) => log.date === today) }
+      : undefined
 
   const hint =
     atDate && atDate.id !== opened?.id
       ? '이 수면일에 기록이 있어 불러왔어요'
       : opened && date !== opened.date
         ? '저장하면 이 기록의 수면일을 옮겨요'
-        : target
+        : target || date !== defaultSleepDate(birthDate)
           ? '밤잠에 든 날이에요'
           : '밤잠에 든 날이에요. 기본값은 어제예요'
 
   return (
     <FormPage title={target ? TITLE.edit : TITLE.new} onBack={onDone}>
       <SleepForm
-        key={target?.id ?? 'new'}
+        key={`${target?.id ?? 'new'}:${homeNap?.date ?? 'same-day'}`}
         childId={childId}
         initial={target}
+        homeNap={homeNap}
         date={date}
         onDateChange={setDate}
         dateHint={hint}

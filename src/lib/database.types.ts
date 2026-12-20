@@ -966,6 +966,27 @@ export type Database = {
         Args: { expected_owner_id: string; payload: Json }
         Returns: undefined
       }
+      save_home_sleep: {
+        Args: { p_changes: Json; p_child_id: string }
+        Returns: {
+          bed_time: string | null
+          child_id: string
+          created_at: string
+          date: string
+          id: string
+          memo: string | null
+          naps: NonNullable<Json>
+          owner_id: string
+          updated_at: string
+          wake_time: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "sleep_logs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       save_meal_entry: {
         Args: {
           date?: string

@@ -228,7 +228,7 @@ describe('오늘의 수면 (FR-HOME-03)', () => {
     expect(await sleep.findByText('총 10시간 50분')).toBeVisible()
     expect(sleep.getByRole('link', { name: '어젯밤 수면 수정, 9시간 30분' })).toHaveAttribute(
       'href',
-      '/sleep/s2',
+      '/sleep/s2?entry=home-night',
     )
     expect(sleep.getByRole('link', { name: '오늘 낮잠 수정, 1시간 20분' })).toHaveAttribute(
       'href',
@@ -279,6 +279,7 @@ describe('오늘의 수면 (FR-HOME-03)', () => {
     )
     expect(router.state.location.pathname).toBe('/sleep/new')
     expect(await screen.findByLabelText('수면일')).toHaveValue('2026-10-21')
+    expect(screen.getByRole('heading', { name: '오늘 낮잠' })).toBeVisible()
   })
 })
 

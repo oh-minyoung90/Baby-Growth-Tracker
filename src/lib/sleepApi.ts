@@ -27,6 +27,11 @@ export interface SleepLog {
 
 export type SleepLogInput = Omit<SleepLog, 'id' | 'updatedAt'>
 
+export interface SleepLogChange {
+  previous?: SleepLog
+  input: SleepLogInput
+}
+
 /** 저장 실패 이유. 화면은 이 값으로 안내 문구와 표시할 입력칸을 고른다 */
 export type SleepSaveErrorReason =
   'futureDate' | 'beforeBirth' | 'duplicateDate' | 'memoLength' | 'network'
@@ -133,6 +138,20 @@ export async function updateSleepLog(
   if (error) throw toSaveError(error, input)
   if (!data) throw new RecordConflictError()
   return toSleepLog(data)
+}
+
+export async function saveHomeSleep(changes: SleepLogChange[]): Promise<SleepLog[]> {
+  const { data, error } = await supabase.rpc('save_home_sleep', {
+    p_child_id: currentChildId(),
+    p_changes: changes.map(({ previous, input }) => ({
+      ...toRow(input),
+      id: previous?.id ?? null,
+      expected_version: previous?.updatedAt ?? null,
+    })),
+  })
+  if (error?.code === 'PT409') throw new RecordConflictError()
+  if (error) throw toSaveError(error, changes[0].input)
+  return data.map(toSleepLog)
 }
 
 export async function deleteSleepLog(id: string, updatedAt?: string): Promise<void> {
