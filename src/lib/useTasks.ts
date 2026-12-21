@@ -1,3 +1,7 @@
+import { RecordConflictError } from './recordConflict'
+import { useState } from 'react'
+import { randomId } from './randomId'
+import { matchesInput, useRecoverableSave } from './useRecoverableSave'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   deleteTask,
@@ -23,8 +27,20 @@ export function useTask(id?: string) {
 }
 export function useSaveTask() {
   const client = useQueryClient()
+  const [createId] = useState(randomId)
+  const mutationFn = useRecoverableSave(
+    ({ input, id }: { input: TaskInput; id?: string }) => saveTask(input, id, createId),
+    async ({ input, id }) => {
+      const task = await fetchTask(id ?? createId)
+      if (!task) return undefined
+      if (matchesInput(task, input)) return task
+      if (!id) throw new RecordConflictError()
+      return undefined
+    },
+    () => true,
+  )
   return useMutation({
-    mutationFn: ({ input, id }: { input: TaskInput; id?: string }) => saveTask(input, id),
+    mutationFn,
     onSuccess: () => client.invalidateQueries({ queryKey: TASK_QUERY_KEY }),
   })
 }

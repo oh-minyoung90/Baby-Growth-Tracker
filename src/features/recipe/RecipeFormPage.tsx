@@ -10,7 +10,7 @@ export function RecipeFormPage() {
   const recipe = useRecipe(id, true)
   const goBack = useGoBack(id ? `/meals/recipes/${id}` : '/meals/recipes')
   const navigate = useNavigate()
-  if (id && (recipe.isPending || recipe.isError || !recipe.data))
+  if (id && !recipe.data)
     return (
       <FormPage title="레시피 수정" onBack={goBack}>
         {recipe.isPending ? (

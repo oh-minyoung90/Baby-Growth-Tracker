@@ -1,6 +1,8 @@
+import { matchesInput, useRecoverableSave } from './useRecoverableSave'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createMilestone,
+  MilestoneSaveError,
   deleteMilestone,
   fetchMilestone,
   fetchMilestones,
@@ -43,21 +45,23 @@ export function useMilestone(id: string | undefined) {
 /** 발달 기록 저장. id가 있으면 수정, 없으면 새로 만든다 */
 export function useSaveMilestone() {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      id,
-      input,
-      updatedAt,
-    }: {
-      id?: string
-      input: MilestoneInput
-      updatedAt?: string
-    }) =>
+  const mutationFn = useRecoverableSave(
+    ({ id, input, updatedAt }: { id?: string; input: MilestoneInput; updatedAt?: string }) =>
       id
         ? updatedAt
           ? updateMilestone(id, input, updatedAt)
           : updateMilestone(id, input)
         : createMilestone(input),
+    async ({ id, input }) => {
+      const record = (await fetchMilestones()).find(
+        (record) => record.id === id || (!id && matchesInput(record, input)),
+      )
+      return record && matchesInput(record, input) ? record : undefined
+    },
+    (error) => error instanceof MilestoneSaveError && error.reason === 'network',
+  )
+  return useMutation({
+    mutationFn,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: MILESTONES_QUERY_KEY }),
   })
 }

@@ -1,3 +1,4 @@
+import { useSingleSubmit } from '@/lib/useSingleSubmit'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
@@ -53,21 +54,24 @@ export function CautionForm({
     },
   })
 
-  const onSubmit = handleSubmit(async ({ reason, ...input }) => {
-    setFailed(false)
-    try {
-      await designate.mutateAsync({ id: food.id, input, reason })
-      notifyDone(`${withObjectParticle(food.name)} 알러지·주의로 지정했어요`)
-      onDone()
-    } catch (error) {
-      // 서버(DB) 검증에 걸리면 화면 검증과 같은 자리에 같은 문구로 알린다 (FR-COM-13)
-      const fieldError = serverCautionFieldError(
-        error instanceof CautionSaveError ? error.reason : 'network',
-      )
-      if (fieldError) setError(fieldError.field, { message: fieldError.message })
-      else setFailed(true)
-    }
-  })
+  const once = useSingleSubmit()
+  const onSubmit = handleSubmit(
+    once(async ({ reason, ...input }) => {
+      setFailed(false)
+      try {
+        await designate.mutateAsync({ id: food.id, input, reason })
+        notifyDone(`${withObjectParticle(food.name)} 알러지·주의로 지정했어요`)
+        onDone()
+      } catch (error) {
+        // 서버(DB) 검증에 걸리면 화면 검증과 같은 자리에 같은 문구로 알린다 (FR-COM-13)
+        const fieldError = serverCautionFieldError(
+          error instanceof CautionSaveError ? error.reason : 'network',
+        )
+        if (fieldError) setError(fieldError.field, { message: fieldError.message })
+        else setFailed(true)
+      }
+    }),
+  )
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">

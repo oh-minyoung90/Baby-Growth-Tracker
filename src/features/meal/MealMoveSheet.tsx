@@ -1,3 +1,4 @@
+import { useSingleSubmit } from '@/lib/useSingleSubmit'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useController, useForm } from 'react-hook-form'
@@ -56,7 +57,8 @@ export function MealMoveSheet({
     },
   })
   const type = useController({ control, name: 'type' })
-  const persist = async (target: MealMoveTarget, uncheck: boolean) => {
+  const once = useSingleSubmit()
+  const persist = once(async (target: MealMoveTarget, uncheck: boolean) => {
     if (conflict || pending || (mode === 'copy' && !warningsReady)) return
     setFailure(null)
     try {
@@ -64,7 +66,7 @@ export function MealMoveSheet({
     } catch (error) {
       setFailure(error)
     }
-  }
+  })
   const submit = handleSubmit(async (target) => {
     if (conflict || pending || (mode === 'copy' && !warningsReady)) return
     setFailure(null)

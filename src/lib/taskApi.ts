@@ -50,11 +50,15 @@ export async function fetchTask(id: string): Promise<PreparationTask | null> {
   return data ? toTask(data) : null
 }
 /** 내용 수정은 다른 화면에서 바꾼 완료 상태를 덮어쓰지 않는다. */
-export async function saveTask(input: TaskInput, id?: string): Promise<PreparationTask> {
+export async function saveTask(
+  input: TaskInput,
+  id?: string,
+  createId?: string,
+): Promise<PreparationTask> {
   const row = { name: input.name, due_date: input.dueDate, memo: input.memo, url: input.url }
   const request = id
     ? supabase.from('preparation_tasks').update(row).eq('id', id)
-    : supabase.from('preparation_tasks').insert(row)
+    : supabase.from('preparation_tasks').insert({ ...row, id: createId })
   const { data, error } = await request.select(COLUMNS).single()
   if (error) throw error
   return toTask(data)

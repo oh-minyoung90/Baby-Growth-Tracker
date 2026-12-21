@@ -1,3 +1,4 @@
+import { useSingleSubmit } from '@/lib/useSingleSubmit'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useController, useForm, useWatch, type Control } from 'react-hook-form'
@@ -88,43 +89,46 @@ export function MilestoneForm({
       : null
   const similar = similarMilestones(milestones.data ?? [], { type, title }, initial?.id)
 
-  const onSubmit = handleSubmit(async (input) => {
-    if (conflict) return
-    setFailed(null)
-    // 같은 유형에 같은 내용이 있으면 저장하지 않고 안내 창을 띄운다 (FR-MS-06)
-    if (duplicateKey(input) !== originalKey) {
-      let records: Milestone[]
+  const once = useSingleSubmit()
+  const onSubmit = handleSubmit(
+    once(async (input) => {
+      if (conflict) return
+      setFailed(null)
+      // 같은 유형에 같은 내용이 있으면 저장하지 않고 안내 창을 띄운다 (FR-MS-06)
+      if (failed !== 'save' && duplicateKey(input) !== originalKey) {
+        let records: Milestone[]
+        try {
+          records = await ensureMilestones()
+        } catch {
+          setFailed('save')
+          return
+        }
+        const record = findDuplicate(records, input, initial?.id)
+        if (record) {
+          setDuplicate(record)
+          setDuplicateOpen(true)
+          return
+        }
+      }
       try {
-        records = await ensureMilestones()
-      } catch {
-        setFailed('save')
-        return
+        await save.mutateAsync({ id: initial?.id, input, updatedAt })
+        notifySaved()
+        onDone()
+      } catch (error) {
+        if (error instanceof RecordConflictError) {
+          setConflict(true)
+          return
+        }
+        // 서버(DB) 검증에 걸리면 화면 검증과 같은 자리에 같은 문구로 알린다 (FR-COM-13)
+        const fieldError = serverFieldError(
+          error instanceof MilestoneSaveError ? error.reason : 'network',
+          input.type,
+        )
+        if (fieldError) setError(fieldError.field, { message: fieldError.message })
+        else setFailed('save')
       }
-      const record = findDuplicate(records, input, initial?.id)
-      if (record) {
-        setDuplicate(record)
-        setDuplicateOpen(true)
-        return
-      }
-    }
-    try {
-      await save.mutateAsync({ id: initial?.id, input, updatedAt })
-      notifySaved()
-      onDone()
-    } catch (error) {
-      if (error instanceof RecordConflictError) {
-        setConflict(true)
-        return
-      }
-      // 서버(DB) 검증에 걸리면 화면 검증과 같은 자리에 같은 문구로 알린다 (FR-COM-13)
-      const fieldError = serverFieldError(
-        error instanceof MilestoneSaveError ? error.reason : 'network',
-        input.type,
-      )
-      if (fieldError) setError(fieldError.field, { message: fieldError.message })
-      else setFailed('save')
-    }
-  })
+    }),
+  )
 
   const onDelete = async () => {
     if (!initial) return

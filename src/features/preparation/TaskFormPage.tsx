@@ -1,3 +1,4 @@
+import { useSingleSubmit } from '@/lib/useSingleSubmit'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { useForm } from 'react-hook-form'
@@ -5,6 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { DateField } from '@/components/form/DateField'
 import { TextField } from '@/components/form/TextField'
 import { DeleteRecordButton } from '@/components/DeleteRecordButton'
+import { RecordConflictNotice } from '@/components/RecordConflictNotice'
+import { RecordConflictError } from '@/lib/recordConflict'
 import { ErrorBanner } from '@/components/ErrorBanner'
 import { FormActions, FormPage } from '@/components/FormPage'
 import { ListLoading } from '@/components/ListLoading'
@@ -24,7 +27,7 @@ export function TaskFormPage() {
     <FormPage title={id ? '할 일 수정' : '할 일 추가'} onBack={goBack}>
       {id && query.isPending ? (
         <ListLoading />
-      ) : id && query.isError ? (
+      ) : id && query.isError && query.data === undefined ? (
         <ErrorBanner message={NETWORK_ERROR_MESSAGES.load} onRetry={() => void query.refetch()} />
       ) : id && !query.data ? (
         <p className="py-8 text-center text-sm text-muted-foreground">
@@ -39,7 +42,8 @@ export function TaskFormPage() {
 function TaskForm({ initial, onDone }: { initial?: PreparationTask; onDone: () => void }) {
   const save = useSaveTask(),
     remove = useDeleteTask()
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<'save' | 'delete' | null>(null)
+  const [conflict, setConflict] = useState(false)
   const busy = save.isPending || remove.isPending
   const form = useForm<TaskValues, unknown, TaskInput>({
     resolver: zodResolver(taskSchema),
@@ -50,31 +54,37 @@ function TaskForm({ initial, onDone }: { initial?: PreparationTask; onDone: () =
       url: initial?.url ?? '',
     },
   })
-  const submit = async (input: TaskInput) => {
-    if (busy) return
-    setFailed(false)
+  const once = useSingleSubmit()
+  const submit = once(async (input: TaskInput) => {
+    if (busy || conflict) return
+    setFailed(null)
     try {
       await save.mutateAsync({ input, id: initial?.id })
       notifySaved()
       onDone()
-    } catch {
-      setFailed(true)
+    } catch (error) {
+      if (error instanceof RecordConflictError) setConflict(true)
+      else setFailed('save')
     }
-  }
+  })
   const deleteItem = async () => {
     if (!initial || busy) return
-    setFailed(false)
+    setFailed(null)
     try {
       await remove.mutateAsync(initial.id)
       notifyDone('삭제했어요')
       onDone()
     } catch {
-      setFailed(true)
+      setFailed('delete')
     }
   }
   return (
     <form onSubmit={form.handleSubmit(submit)} className="flex flex-col gap-5" noValidate>
-      {failed && <ErrorBanner />}
+      {conflict && <RecordConflictNotice />}
+      {failed === 'save' && <ErrorBanner onRetry={() => void form.handleSubmit(submit)()} />}
+      {failed === 'delete' && (
+        <ErrorBanner message={NETWORK_ERROR_MESSAGES.delete} onRetry={() => void deleteItem()} />
+      )}
       <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
         <TextField
           control={form.control}
@@ -116,7 +126,7 @@ function TaskForm({ initial, onDone }: { initial?: PreparationTask; onDone: () =
         {initial && (
           <DeleteRecordButton
             onConfirm={() => void deleteItem()}
-            pending={busy}
+            pending={busy || conflict}
             title="이 할 일을 삭제할까요?"
             description="삭제한 할 일은 되돌릴 수 없어요"
           />
@@ -125,7 +135,7 @@ function TaskForm({ initial, onDone }: { initial?: PreparationTask; onDone: () =
           <Button type="button" variant="soft" onClick={onDone} disabled={busy}>
             취소
           </Button>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy || conflict}>
             {save.isPending ? '저장하는 중…' : initial ? '저장' : '추가하기'}
           </Button>
         </FormActions>

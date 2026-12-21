@@ -29,7 +29,7 @@ export function MilestoneFormPage() {
     <FormPage title={id ? '발달 기록 수정' : '발달 기록'} onBack={goBack}>
       {id && milestone.isPending ? (
         <ListLoading />
-      ) : id && milestone.isError ? (
+      ) : id && milestone.isError && milestone.data === undefined ? (
         <ErrorBanner
           message={NETWORK_ERROR_MESSAGES.load}
           onRetry={() => void milestone.refetch()}

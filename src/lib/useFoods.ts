@@ -1,8 +1,10 @@
+import { useRecoverableSave, matchesInput } from './useRecoverableSave'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RECIPES_QUERY_KEY } from './recipeApi'
 import {
   clearCautionTag,
   createFood,
+  FoodSaveError,
   deleteFood,
   fetchFoods,
   releaseFoodCaution,
@@ -32,11 +34,27 @@ function useInvalidateFoodLinks() {
 /** 음식 저장. id가 있으면 수정, 없으면 새로 추가한다. 저장 후 목록을 다시 불러온다 */
 export function useSaveFood() {
   const invalidate = useInvalidateFoodLinks()
-  return useMutation({
-    mutationFn: ({ id, input }: { id?: string; input: FoodInput }) =>
+  const mutationFn = useRecoverableSave(
+    ({ id, input }: { id?: string; input: FoodInput }) =>
       id ? updateFood(id, input) : createFood(input),
-    onSuccess: invalidate,
-  })
+    async ({ id, input }) => {
+      const food = (await fetchFoods()).find((food) =>
+        id ? food.id === id : food.name === input.name,
+      )
+      if (!food) return undefined
+      const savedInput = {
+        name: food.name,
+        group: food.group,
+        memo: food.memo,
+        preference: food.preference,
+        alreadyTried: input.alreadyTried === null ? null : food.manualTried,
+        firstTriedDate: input.alreadyTried === null ? null : food.manualFirstTriedDate,
+      }
+      return matchesInput(savedInput, input) ? food : undefined
+    },
+    (error) => error instanceof FoodSaveError && error.reason === 'network',
+  )
+  return useMutation({ mutationFn, onSuccess: invalidate })
 }
 
 export function useDeleteFood() {

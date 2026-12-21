@@ -27,7 +27,7 @@ export function SleepFormPage() {
   const logs = useSleepLogs()
   const goBack = useGoBack('/sleep')
 
-  if (!child || logs.isPending || logs.isError) {
+  if (!child || !logs.data) {
     return (
       <FormPage title={id ? TITLE.edit : TITLE.new} onBack={goBack}>
         {logs.isError ? (
@@ -97,14 +97,19 @@ function SleepEditor({
   fromHomeNight: boolean
   onDone: () => void
 }) {
-  const [date, setDate] = useState(initialDate)
-  const atDate = logs.find((log) => log.date === date)
-  const target = atDate ?? opened
-  const today = todayString()
-  const homeNap =
-    fromHomeNight && date === yesterdayString() && date >= birthDate
-      ? { date: today, log: logs.find((log) => log.date === today) }
-      : undefined
+  const selectDate = (date: string) => {
+    const atDate = logs.find((log) => log.date === date)
+    const today = todayString()
+    const homeNap =
+      fromHomeNight && date === yesterdayString() && date >= birthDate
+        ? { date: today, log: logs.find((log) => log.date === today) }
+        : undefined
+    return { date, atDate, target: atDate ?? opened, homeNap }
+  }
+  const [{ date, atDate, target, homeNap }, setSelection] = useState(() => selectDate(initialDate))
+  const setDate = (next: string) => {
+    if (next !== date) setSelection(selectDate(next))
+  }
 
   const hint =
     atDate && atDate.id !== opened?.id

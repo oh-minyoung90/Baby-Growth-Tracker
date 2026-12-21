@@ -1,3 +1,4 @@
+import { useSingleSubmit } from '@/lib/useSingleSubmit'
 import { useState } from 'react'
 import { Check, Plus, Search, TriangleAlert, X } from 'lucide-react'
 import { ChoiceChips } from '@/components/ChoiceChips'
@@ -46,7 +47,8 @@ export function MealFoodPicker({
       onChange([...selected, { id: food.id, name: food.name }])
     changeQuery('')
   }
-  const create = async () => {
+  const once = useSingleSubmit()
+  const create = once(async () => {
     if (!group || !newName) {
       setFailed('group')
       return
@@ -76,7 +78,7 @@ export function MealFoodPicker({
     } finally {
       onPendingChange(false)
     }
-  }
+  })
   return (
     <fieldset disabled={busy} className="flex min-w-0 flex-col gap-2">
       <legend className="mb-2 text-sm font-bold">음식</legend>

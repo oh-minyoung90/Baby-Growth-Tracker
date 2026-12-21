@@ -1,3 +1,4 @@
+import { matchesInput, useRecoverableSave } from './useRecoverableSave'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   MEALS_QUERY_KEY,
@@ -33,16 +34,19 @@ export function useMealEntry(id: string | undefined) {
 }
 export function useSaveMeal() {
   const client = useQueryClient()
+  const mutationFn = useRecoverableSave(
+    ({ input, id, updatedAt }: { input: MealInput; id?: string; updatedAt?: string }) =>
+      updatedAt ? saveMealEntry(input, id, updatedAt) : saveMealEntry(input, id),
+    async ({ id, input }) => {
+      const meal = id
+        ? await fetchMealEntry(id)
+        : (await fetchMealWeek(input.date, input.date)).find((meal) => meal.type === input.type)
+      return meal && matchesInput(meal, input) ? { id: meal.id, firstTriedFoods: [] } : undefined
+    },
+    (error) => error instanceof MealSaveError && error.reason === 'network',
+  )
   return useMutation({
-    mutationFn: ({
-      input,
-      id,
-      updatedAt,
-    }: {
-      input: MealInput
-      id?: string
-      updatedAt?: string
-    }) => (updatedAt ? saveMealEntry(input, id, updatedAt) : saveMealEntry(input, id)),
+    mutationFn,
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: MEALS_QUERY_KEY }),

@@ -1,3 +1,4 @@
+import { useSingleSubmit } from '@/lib/useSingleSubmit'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
@@ -65,7 +66,8 @@ export function BodyForm({
     },
   })
 
-  const submit = async (input: BodyMeasureInput) => {
+  const once = useSingleSubmit()
+  const submit = once(async (input: BodyMeasureInput) => {
     if (conflict) return
     setFailed(null)
     try {
@@ -82,14 +84,14 @@ export function BodyForm({
       if (fieldError) setError(fieldError.field, { message: fieldError.message })
       else setFailed('save')
     }
-  }
+  })
 
   const onSubmit = handleSubmit((input) => {
     // 측정 기록은 날짜마다 1건이다 (FR-BODY-06). 그날 기록이 있으면 저장하지 않고 기존 기록 수정을 권한다
     const sameDate = measures.find(
       (measure) => measure.id !== initial?.id && measure.date === input.date,
     )
-    if (sameDate) {
+    if (sameDate && failed !== 'save') {
       setSameDateRecord(sameDate)
       return
     }
