@@ -25,7 +25,7 @@ E2E_CHROME=1 npm run test:e2e -- --project=desktop --headed
 
 Playwright의 모바일 설정은 Chrome 화면 크기·터치 에뮬레이션이다. 실제 iPhone Safari의 사진 보관함·HEIC 선택, 인증 메일 수신, 메일 앱 왕복, 홈 화면 앱 실행은 실기기에서 별도로 확인한다.
 
-공개 가입 전 TC와 실행 결과는 [공개가입QA.md](../../docs/공개가입QA.md)를 참고한다. `large-records.spec.ts`(PERF-01)는 1,001건 누적 기록 누락이 수정되기 전까지 실패하는 재현 테스트이며, `npm run test:e2e -- --grep PERF-01`로 별도 재실행할 수 있다.
+공개 가입 전 테스트 케이스는 [공개가입TC.md](../../docs/공개가입TC.md), 실행 결과는 [공개가입QA.md](../../docs/공개가입QA.md)를 참고한다. `large-records.spec.ts`(PERF-01)는 1,001건 누적 기록 누락이 수정되기 전까지 실패하는 재현 테스트이며, `npm run test:e2e -- --grep PERF-01`로 별도 재실행할 수 있다.
 
 ## 데이터와 중단 복구
 

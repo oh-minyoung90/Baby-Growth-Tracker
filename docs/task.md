@@ -272,7 +272,7 @@
 | T-63 | Android 베타·Google Play 심사·공개 | T-58, T-60 후 베타, T-59 후 공개 | Android 서명·App Bundle을 준비하고 기기 뒤로가기·사진·OTP·계정 삭제를 검증한다. 계정 유형에 해당하는 테스트를 마치고 데이터 보안 양식·외부 탈퇴 URL과 함께 제출한다. 승인 뒤 설치를 확인한다. |
 | T-64 | 출시 후 운영 확인 | 각 플랫폼 공개 직후 | 가입·메일·기록 저장 오류와 문의를 확인하고 담당자가 대응한다. 구버전과 신규 버전에서 같은 계정의 기록을 읽고 저장하는지 점검한다. |
 
-공개 가입 전 기능별 테스트 케이스, 검증 방식과 회귀 실행 결과는 [공개가입QA.md](공개가입QA.md)에 기록한다.
+공개 가입 전 기능별 테스트 케이스와 검증 방식은 [공개가입TC.md](공개가입TC.md)에, 회귀 실행 결과와 발견된 이슈는 [공개가입QA.md](공개가입QA.md)에 기록한다.
 
 **스토어 일정 산정 시 확인할 사항.** Google Play는 2023년 11월 13일 이후 생성된 개인 개발자 계정에 대해 최소 12명이 14일 연속 비공개 테스트 참여 상태를 유지한 후 프로덕션 액세스를 신청하도록 안내한다. Apple은 계정 기반 앱의 심사 접근, 앱 안에서의 탈퇴, 앱으로서의 기능을 검토한다. 실제 제출 시 각 스토어의 최신 조건을 다시 확인한다. [Google 테스트 요건](https://support.google.com/googleplay/android-developer/answer/14151465?hl=ko) · [Google 계정 삭제 요건](https://support.google.com/googleplay/android-developer/answer/13327111?hl=ko) · [Apple 심사 지침](https://developer.apple.com/app-store/review/guidelines/)
 
