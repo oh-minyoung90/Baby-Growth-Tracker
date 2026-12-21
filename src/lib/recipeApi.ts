@@ -1,4 +1,5 @@
 import type { Tables } from './database.types'
+import { fetchAllRows } from './fetchAllRows'
 import { supabase } from './supabase'
 
 export const RECIPES_QUERY_KEY = ['recipes'] as const
@@ -49,10 +50,9 @@ function toRecipe(row: Row): Recipe {
       })),
   }
 }
-export async function fetchRecipes(): Promise<Recipe[]> {
-  const { data, error } = await supabase.from('recipes').select(COLUMNS)
-  if (error) throw error
-  return data
+export async function fetchRecipes(signal?: AbortSignal): Promise<Recipe[]> {
+  const rows = await fetchAllRows(() => supabase.from('recipes').select(COLUMNS), 'id', signal)
+  return rows
     .map(toRecipe)
     .sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.id.localeCompare(b.id))
 }

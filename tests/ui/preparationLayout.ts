@@ -7,6 +7,7 @@ export async function exercisePreparationLayout(page: Page) {
     '/rest/v1/preparation_tasks': [
       {
         id: 'task-fixture',
+        updated_at: '2026-11-18T02:00:00Z',
         name: 'LongPreparationTask'.repeat(4),
         due_date: '2027-12-31',
         memo: '문화센터 등록 일정과 방문 체험 수업의 비용을 확인해요'.repeat(4),
@@ -15,6 +16,7 @@ export async function exercisePreparationLayout(page: Page) {
       },
       {
         id: 'task-completed',
+        updated_at: '2026-11-18T01:00:00Z',
         name: '완료한 가명 할 일',
         due_date: null,
         memo: null,

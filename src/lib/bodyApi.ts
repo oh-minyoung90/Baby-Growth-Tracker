@@ -1,4 +1,5 @@
 import { RecordConflictError } from './recordConflict'
+import { fetchAllRows } from './fetchAllRows'
 import { currentChildId } from './childSelection'
 import type { PostgrestError } from '@supabase/supabase-js'
 import type { Tables } from '@/lib/database.types'
@@ -83,15 +84,14 @@ function toSaveError(error: PostgrestError, input: BodyMeasureInput): BodySaveEr
 }
 
 /** 측정 기록 전체, 측정 날짜 최신순 (FR-BODY-05). RLS로 본인 것만 조회된다 */
-export async function fetchBodyMeasures(): Promise<BodyMeasure[]> {
-  const { data, error } = await supabase
-    .from('body_measures')
-    .select(COLUMNS)
-    .eq('child_id', currentChildId())
-    .order('date', { ascending: false })
-    .order('created_at', { ascending: false })
-  if (error) throw error
-  return data.map(toMeasure)
+export async function fetchBodyMeasures(signal?: AbortSignal): Promise<BodyMeasure[]> {
+  const childId = currentChildId()
+  const rows = await fetchAllRows(
+    () => supabase.from('body_measures').select(COLUMNS).eq('child_id', childId),
+    'id',
+    signal,
+  )
+  return rows.sort((a, b) => b.date.localeCompare(a.date)).map(toMeasure)
 }
 
 /** 새 측정 기록. owner_id는 DB 기본값(로그인한 사용자)으로 채워진다 */

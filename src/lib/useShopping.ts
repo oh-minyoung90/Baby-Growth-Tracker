@@ -9,7 +9,10 @@ import {
 } from './shoppingApi'
 export const SHOPPING_QUERY_KEY = ['shopping'] as const
 export function useShoppingItems() {
-  return useQuery({ queryKey: [...SHOPPING_QUERY_KEY, 'list'], queryFn: fetchShoppingItems })
+  return useQuery({
+    queryKey: [...SHOPPING_QUERY_KEY, 'list'],
+    queryFn: ({ signal }) => fetchShoppingItems(signal),
+  })
 }
 export function useShoppingItem(id?: string) {
   return useQuery({

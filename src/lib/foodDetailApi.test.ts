@@ -17,6 +17,17 @@ const chain = {
   update: vi.fn(),
   maybeSingle: vi.fn(),
 }
+function rpcPage(data: { food_id: string; eaten_count: number }[] | null, error: Error | null) {
+  const query = Object.assign(Promise.resolve({ data, error }), {
+    order: vi.fn(),
+    limit: vi.fn(),
+    gt: vi.fn(),
+  })
+  query.order.mockReturnValue(query)
+  query.limit.mockReturnValue(query)
+  query.gt.mockReturnValue(query)
+  return query
+}
 beforeEach(() => {
   vi.resetAllMocks()
   mock.rows = []
@@ -28,7 +39,7 @@ beforeEach(() => {
     data: mock.rows[0] ?? null,
     error: mock.error,
   }))
-  mock.rpc.mockResolvedValue({ data: [{ food_id: 'f1', eaten_count: 1234 }], error: null })
+  mock.rpc.mockReturnValue(rpcPage([{ food_id: 'f1', eaten_count: 1234 }], null))
 })
 const row = {
   id: 'f1',
@@ -109,7 +120,7 @@ describe('음식 상세 API', () => {
     mock.error = new Error('network')
     await expect(fetchFoodEatenMeals('f1')).rejects.toThrow('network')
     await expect(fetchFoodStatusHistory('f1')).rejects.toThrow('network')
-    mock.rpc.mockResolvedValueOnce({ data: null, error: new Error('network') })
+    mock.rpc.mockReturnValueOnce(rpcPage(null, new Error('network')))
     await expect(fetchFoodMealCounts()).rejects.toThrow('network')
   })
 })

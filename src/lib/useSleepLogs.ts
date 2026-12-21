@@ -14,7 +14,10 @@ export const SLEEP_LOGS_QUERY_KEY = ['sleepLogs'] as const
 
 /** 수면 기록 전체 (수면일 최신순). 수면일당 1건이라 입력 화면도 이 목록에서 기록을 찾는다 */
 export function useSleepLogs() {
-  return useQuery({ queryKey: SLEEP_LOGS_QUERY_KEY, queryFn: fetchSleepLogs })
+  return useQuery({
+    queryKey: SLEEP_LOGS_QUERY_KEY,
+    queryFn: ({ signal }) => fetchSleepLogs(signal),
+  })
 }
 
 // 저장·삭제 후 목록은 기다리지 않고 다시 불러온다. 입력 화면은 이 목록으로 수면일의 기록을 찾기 때문에,

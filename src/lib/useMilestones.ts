@@ -17,7 +17,7 @@ function detailKey(id: string | undefined) {
 
 const milestonesQuery = queryOptions({
   queryKey: [...MILESTONES_QUERY_KEY, 'list'],
-  queryFn: fetchMilestones,
+  queryFn: ({ signal }) => fetchMilestones(signal),
 })
 
 /** 발달 기록 전체 (날짜 최신순) */

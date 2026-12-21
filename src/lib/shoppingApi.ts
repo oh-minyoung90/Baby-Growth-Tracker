@@ -1,4 +1,6 @@
 import { supabase } from './supabase'
+import { fetchAllRows } from './fetchAllRows'
+import { compareTimestamps } from '@/domain/date'
 import type { Tables } from './database.types'
 import type { ShoppingCategory, ShoppingStatus } from './shoppingTypes'
 
@@ -29,14 +31,13 @@ function toItem(
     status: row.status as ShoppingStatus,
   }
 }
-export async function fetchShoppingItems(): Promise<ShoppingItem[]> {
-  const { data, error } = await supabase
-    .from('shopping_items')
-    .select(COLUMNS)
-    .order('updated_at', { ascending: false })
-    .order('id')
-  if (error) throw error
-  return data.map(toItem)
+export async function fetchShoppingItems(signal?: AbortSignal): Promise<ShoppingItem[]> {
+  const rows = await fetchAllRows(
+    () => supabase.from('shopping_items').select(`${COLUMNS}, updated_at`),
+    'id',
+    signal,
+  )
+  return rows.sort((a, b) => compareTimestamps(b.updated_at, a.updated_at)).map(toItem)
 }
 export async function fetchShoppingItem(id: string): Promise<ShoppingItem | null> {
   const { data, error } = await supabase

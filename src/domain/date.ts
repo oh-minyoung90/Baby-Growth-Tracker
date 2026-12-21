@@ -55,3 +55,12 @@ export function yesterdayString(now: Date = new Date()): string {
 export function formatDateTimeLabel(value: string): string {
   return `${format(parseDate(value.slice(0, 10)), 'M. d. (EEE)', { locale: ko })} ${value.slice(11, 16)}`
 }
+
+/** PostgreSQL timestamptz 오름차순. JS의 밀리초가 같아도 마이크로초까지 비교한다. */
+export function compareTimestamps(a: string, b: string): number {
+  const difference = Date.parse(a) - Date.parse(b)
+  if (difference !== 0) return difference
+  const fraction = (value: string) =>
+    Number((/\.(\d+)(?:Z|[+-])/.exec(value)?.[1] ?? '').padEnd(6, '0'))
+  return fraction(a) - fraction(b)
+}

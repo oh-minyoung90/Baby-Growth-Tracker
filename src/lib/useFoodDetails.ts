@@ -8,7 +8,10 @@ export function useFood(id: string) {
   return useQuery({ queryKey: [...FOODS_QUERY_KEY, 'detail', id], queryFn: () => fetchFood(id) })
 }
 export function useFoodMealCounts() {
-  return useQuery({ queryKey: [...FOODS_QUERY_KEY, 'meal-counts'], queryFn: fetchFoodMealCounts })
+  return useQuery({
+    queryKey: [...FOODS_QUERY_KEY, 'meal-counts'],
+    queryFn: ({ signal }) => fetchFoodMealCounts(signal),
+  })
 }
 export function useFoodEatenMeals(id: string) {
   return useInfiniteQuery({

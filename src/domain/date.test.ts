@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import {
+  compareTimestamps,
   formatDateLabel,
   formatDateTimeLabel,
   isValidDateString,
   todayString,
   yesterdayString,
 } from './date'
+
+describe('compareTimestamps', () => {
+  it('정각과 소수점 시각, 같은 밀리초의 PostgreSQL 마이크로초를 순서대로 정렬한다', () => {
+    const early = '2026-12-21T00:00:00+00:00'
+    const later = '2026-12-21T09:00:00.000001+09:00'
+    const latest = '2026-12-21T00:00:00.000002+00:00'
+    expect([latest, early, later].sort(compareTimestamps)).toEqual([early, later, latest])
+    expect(compareTimestamps(early, '2026-12-21T09:00:00+09:00')).toBe(0)
+  })
+})
 
 describe('todayString', () => {
   it('기기 시간대의 날짜를 YYYY-MM-DD로 만든다', () => {

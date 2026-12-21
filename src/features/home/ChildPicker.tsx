@@ -15,7 +15,7 @@ export function ChildPicker({ child }: { child: Child }) {
   const owner = useAuth().session?.user?.id
   const list = useQuery({
     queryKey: ['family-children', owner],
-    queryFn: () => fetchChildren(),
+    queryFn: ({ signal }) => fetchChildren(signal),
     enabled: panel === 'list' && !!owner,
     staleTime: 0,
   })
