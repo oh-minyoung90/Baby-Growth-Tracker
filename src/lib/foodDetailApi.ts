@@ -1,4 +1,5 @@
 import { currentChildId } from './childSelection'
+import { fetchAllRows } from './fetchAllRows'
 import type { Tables } from './database.types'
 import { isMealIntake, isMealType, type MealIntake, type MealType } from './mealTypes'
 import { supabase } from './supabase'
@@ -35,13 +36,15 @@ function pageOf<T>(rows: T[], offset: number): FoodDetailPage<T> {
   }
 }
 
-/** DB에서 집계해 목록 조회의 행 수 제한을 받지 않는다. */
-export async function fetchFoodMealCounts(): Promise<Record<string, number>> {
-  const { data, error } = await supabase.rpc('food_meal_counts_for_child', {
-    p_child_id: currentChildId(),
-  })
-  if (error) throw error
-  return Object.fromEntries(data.map((row) => [row.food_id, row.eaten_count]))
+/** DB에서 음식별 횟수를 집계한다. 집계 결과도 모든 음식 ID에 대해 읽는다. */
+export async function fetchFoodMealCounts(signal?: AbortSignal): Promise<Record<string, number>> {
+  const childId = currentChildId()
+  const rows = await fetchAllRows(
+    () => supabase.rpc('food_meal_counts_for_child', { p_child_id: childId }),
+    'food_id',
+    signal,
+  )
+  return Object.fromEntries(rows.map((row) => [row.food_id, row.eaten_count]))
 }
 
 /** 직접 선택한 음식만 조회한다. 계획과 레시피 재료는 포함하지 않는다 (BR-15)。 */

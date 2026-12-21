@@ -17,7 +17,7 @@ export const FOODS_QUERY_KEY = ['foods'] as const
 
 /** 음식 목록 (이름 가나다순) */
 export function useFoods() {
-  return useQuery({ queryKey: FOODS_QUERY_KEY, queryFn: fetchFoods })
+  return useQuery({ queryKey: FOODS_QUERY_KEY, queryFn: ({ signal }) => fetchFoods(signal) })
 }
 
 function useInvalidateFoodLinks() {

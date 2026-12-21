@@ -11,7 +11,10 @@ export const BODY_MEASURES_QUERY_KEY = ['bodyMeasures'] as const
 
 /** 측정 기록 목록 (최신순) */
 export function useBodyMeasures() {
-  return useQuery({ queryKey: BODY_MEASURES_QUERY_KEY, queryFn: fetchBodyMeasures })
+  return useQuery({
+    queryKey: BODY_MEASURES_QUERY_KEY,
+    queryFn: ({ signal }) => fetchBodyMeasures(signal),
+  })
 }
 
 /**

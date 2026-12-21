@@ -1,4 +1,5 @@
 import { currentChildId } from './childSelection'
+import { fetchAllRows } from './fetchAllRows'
 import type { PostgrestError } from '@supabase/supabase-js'
 import { todayString } from '@/domain/date'
 import type { Tables } from '@/lib/database.types'
@@ -167,13 +168,14 @@ function toArgs(input: FoodInput) {
 }
 
 /** 내 음식 전체, 이름 가나다순. RLS로 본인 것만 조회된다 */
-export async function fetchFoods(): Promise<Food[]> {
-  const { data, error } = await supabase
-    .from('foods')
-    .select(COLUMNS)
-    .eq('child_id', currentChildId())
-  if (error) throw error
-  return data.map(toFood).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+export async function fetchFoods(signal?: AbortSignal): Promise<Food[]> {
+  const childId = currentChildId()
+  const rows = await fetchAllRows(
+    () => supabase.from('foods').select(COLUMNS).eq('child_id', childId),
+    'id',
+    signal,
+  )
+  return rows.map(toFood).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
 }
 
 /** 새 음식 (FR-FOOD-04~05). 화면에서 직접 추가할 수 없어 DB 함수로 추가한다 (D10) */

@@ -9,7 +9,10 @@ import {
 } from './taskApi'
 export const TASK_QUERY_KEY = ['preparation-tasks'] as const
 export function useTasks() {
-  return useQuery({ queryKey: [...TASK_QUERY_KEY, 'list'], queryFn: fetchTasks })
+  return useQuery({
+    queryKey: [...TASK_QUERY_KEY, 'list'],
+    queryFn: ({ signal }) => fetchTasks(signal),
+  })
 }
 export function useTask(id?: string) {
   return useQuery({

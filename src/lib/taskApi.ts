@@ -1,4 +1,6 @@
 import { supabase } from './supabase'
+import { fetchAllRows } from './fetchAllRows'
+import { compareTimestamps } from '@/domain/date'
 import type { Tables } from './database.types'
 
 export interface PreparationTask {
@@ -23,15 +25,20 @@ function toTask(
     completed: row.completed,
   }
 }
-export async function fetchTasks(): Promise<PreparationTask[]> {
-  const { data, error } = await supabase
-    .from('preparation_tasks')
-    .select(COLUMNS)
-    .order('due_date', { ascending: true, nullsFirst: false })
-    .order('updated_at', { ascending: false })
-    .order('id')
-  if (error) throw error
-  return data.map(toTask)
+export async function fetchTasks(signal?: AbortSignal): Promise<PreparationTask[]> {
+  const rows = await fetchAllRows(
+    () => supabase.from('preparation_tasks').select(`${COLUMNS}, updated_at`),
+    'id',
+    signal,
+  )
+  return rows
+    .sort((a, b) => {
+      if (a.due_date === b.due_date) return compareTimestamps(b.updated_at, a.updated_at)
+      if (a.due_date === null) return 1
+      if (b.due_date === null) return -1
+      return a.due_date.localeCompare(b.due_date)
+    })
+    .map(toTask)
 }
 export async function fetchTask(id: string): Promise<PreparationTask | null> {
   const { data, error } = await supabase

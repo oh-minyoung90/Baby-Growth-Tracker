@@ -1,4 +1,6 @@
 import { RecordConflictError } from './recordConflict'
+import { fetchAllRows } from './fetchAllRows'
+import { compareTimestamps } from '@/domain/date'
 import { currentChildId } from './childSelection'
 import type { PostgrestError } from '@supabase/supabase-js'
 import type { Tables } from '@/lib/database.types'
@@ -66,15 +68,16 @@ function toSaveError(error: PostgrestError, input: MilestoneInput): MilestoneSav
 }
 
 /** 내 발달 기록 전체. 날짜 최신순, 같은 날짜는 나중에 저장한 기록이 먼저 */
-export async function fetchMilestones(): Promise<Milestone[]> {
-  const { data, error } = await supabase
-    .from('milestones')
-    .select(COLUMNS)
-    .eq('child_id', currentChildId())
-    .order('date', { ascending: false })
-    .order('created_at', { ascending: false })
-  if (error) throw error
-  return data.map(toMilestone)
+export async function fetchMilestones(signal?: AbortSignal): Promise<Milestone[]> {
+  const childId = currentChildId()
+  const rows = await fetchAllRows(
+    () => supabase.from('milestones').select(`${COLUMNS}, created_at`).eq('child_id', childId),
+    'id',
+    signal,
+  )
+  return rows
+    .sort((a, b) => b.date.localeCompare(a.date) || compareTimestamps(b.created_at, a.created_at))
+    .map(toMilestone)
 }
 
 /** 기록 하나. 없거나 다른 사람의 기록이면(RLS) null */

@@ -15,6 +15,7 @@ export async function prepareHomePage(page: Page, empty = false, partialMeals = 
       : [
           {
             id: 'shopping-long',
+            updated_at: '2026-11-18T04:00:00Z',
             name: 'LongShoppingItem'.repeat(5),
             category: 'books',
             url: null,
@@ -24,6 +25,7 @@ export async function prepareHomePage(page: Page, empty = false, partialMeals = 
           },
           {
             id: 'shopping-clothes',
+            updated_at: '2026-11-18T03:00:00Z',
             name: '아기 내복',
             category: 'clothing',
             url: null,
@@ -33,6 +35,7 @@ export async function prepareHomePage(page: Page, empty = false, partialMeals = 
           },
           {
             id: 'shopping-completed',
+            updated_at: '2026-11-18T02:00:00Z',
             name: '구매 완료한 가명 물건',
             category: 'etc',
             url: null,
@@ -42,6 +45,7 @@ export async function prepareHomePage(page: Page, empty = false, partialMeals = 
           },
           {
             id: 'shopping-saved',
+            updated_at: '2026-11-18T01:00:00Z',
             name: '보관 전용 가명 물건',
             category: 'etc',
             url: null,
@@ -55,6 +59,7 @@ export async function prepareHomePage(page: Page, empty = false, partialMeals = 
       : [
           {
             id: 'milestone-fixture',
+            created_at: '2026-11-18T01:00:00Z',
             type: 'word',
             date: '2026-11-18',
             title: '혼자서 새로운 단어를 말하며 웃었어요',

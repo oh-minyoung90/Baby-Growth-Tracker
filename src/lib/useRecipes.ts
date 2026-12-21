@@ -26,7 +26,7 @@ export function useRecipes() {
   const forChild = useRecipeForChild()
   return useQuery({
     queryKey: RECIPES_QUERY_KEY,
-    queryFn: fetchRecipes,
+    queryFn: ({ signal }) => fetchRecipes(signal),
     select: (recipes) => recipes.map(forChild),
   })
 }

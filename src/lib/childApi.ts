@@ -1,4 +1,6 @@
 import { bindChild, boundChild, openChildHome, preferredChild } from './childSelection'
+import { fetchAllRows } from './fetchAllRows'
+import { compareTimestamps } from '@/domain/date'
 import type { Tables } from './database.types'
 import { supabase } from '@/lib/supabase'
 
@@ -43,10 +45,8 @@ function childSaveError(code: string): ChildSaveError {
 }
 
 export async function fetchChildren(signal?: AbortSignal): Promise<Child[]> {
-  const query = supabase.from('children').select('*').order('created_at').order('id')
-  const { data, error } = await (signal ? query.abortSignal(signal) : query)
-  if (error) throw error
-  return data.map(toChild)
+  const rows = await fetchAllRows(() => supabase.from('children').select('*'), 'id', signal)
+  return rows.sort((a, b) => compareTimestamps(a.created_at, b.created_at)).map(toChild)
 }
 
 export async function fetchMyChild(owner: string, signal?: AbortSignal): Promise<Child | null> {

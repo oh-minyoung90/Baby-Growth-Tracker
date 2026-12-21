@@ -1,4 +1,5 @@
 import { RecordConflictError } from './recordConflict'
+import { fetchAllRows } from './fetchAllRows'
 import { currentChildId } from './childSelection'
 import type { PostgrestError } from '@supabase/supabase-js'
 import type { Json, Tables } from '@/lib/database.types'
@@ -102,14 +103,14 @@ function toSaveError(error: PostgrestError, input: SleepLogInput): SleepSaveErro
 }
 
 /** 내 수면 기록 전체. 수면일 최신순 (FR-SLEEP-09) */
-export async function fetchSleepLogs(): Promise<SleepLog[]> {
-  const { data, error } = await supabase
-    .from('sleep_logs')
-    .select(COLUMNS)
-    .eq('child_id', currentChildId())
-    .order('date', { ascending: false })
-  if (error) throw error
-  return data.map(toSleepLog)
+export async function fetchSleepLogs(signal?: AbortSignal): Promise<SleepLog[]> {
+  const childId = currentChildId()
+  const rows = await fetchAllRows(
+    () => supabase.from('sleep_logs').select(COLUMNS).eq('child_id', childId),
+    'id',
+    signal,
+  )
+  return rows.sort((a, b) => b.date.localeCompare(a.date)).map(toSleepLog)
 }
 
 /** 새 수면 기록. owner_id는 DB 기본값(로그인한 사용자)으로 채워진다 */
