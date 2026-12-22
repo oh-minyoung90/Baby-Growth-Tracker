@@ -14,5 +14,7 @@ if (!url || !publishableKey) {
  * - 로그인은 6자리 코드 방식이라 주소창의 링크 토큰은 읽지 않는다
  */
 export const supabase = createClient<Database>(url, publishableKey, {
+  // Query의 재시도 정책과 SDK의 GET 재시도가 겹쳐 오류 안내가 늦어지지 않게 한다.
+  db: { retry: false },
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
 })

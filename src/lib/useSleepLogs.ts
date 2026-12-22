@@ -1,6 +1,8 @@
+import { matchesInput, useRecoverableSave } from './useRecoverableSave'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createSleepLog,
+  SleepSaveError,
   deleteSleepLog,
   fetchSleepLogs,
   saveHomeSleep,
@@ -26,21 +28,23 @@ export function useSleepLogs() {
 /** 수면 기록 저장. id가 있으면 수정, 없으면 새로 만든다 */
 export function useSaveSleepLog() {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      id,
-      input,
-      updatedAt,
-    }: {
-      id?: string
-      input: SleepLogInput
-      updatedAt?: string
-    }) =>
+  const mutationFn = useRecoverableSave(
+    ({ id, input, updatedAt }: { id?: string; input: SleepLogInput; updatedAt?: string }) =>
       id
         ? updatedAt
           ? updateSleepLog(id, input, updatedAt)
           : updateSleepLog(id, input)
         : createSleepLog(input),
+    async ({ id, input }) => {
+      const record = (await fetchSleepLogs()).find(
+        (record) => record.id === id || (!id && record.date === input.date),
+      )
+      return record && matchesInput(record, input) ? record : undefined
+    },
+    (error) => error instanceof SleepSaveError && error.reason === 'network',
+  )
+  return useMutation({
+    mutationFn,
     onSuccess: (saved) => {
       // 다시 조회하는 중에도 목록과 수정 화면이 방금 저장한 값으로 열린다.
       queryClient.setQueryData<SleepLog[]>(
@@ -67,8 +71,21 @@ export function useDeleteSleepLog() {
 
 export function useSaveHomeSleep() {
   const queryClient = useQueryClient()
+  const mutationFn = useRecoverableSave(
+    saveHomeSleep,
+    async (changes) => {
+      const records = await fetchSleepLogs()
+      const saved = changes.map(({ previous, input }) =>
+        records.find(
+          (record) => (!previous || record.id === previous.id) && matchesInput(record, input),
+        ),
+      )
+      return saved.every((record) => record !== undefined) ? saved : undefined
+    },
+    (error) => error instanceof SleepSaveError && error.reason === 'network',
+  )
   return useMutation({
-    mutationFn: saveHomeSleep,
+    mutationFn,
     onSuccess: (saved, changes) => {
       const dates = new Set(changes.map(({ input }) => input.date))
       queryClient.setQueryData<SleepLog[]>(

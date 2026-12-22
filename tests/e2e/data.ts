@@ -1,12 +1,14 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import { mkdir, readFile, rm, writeFile, open } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile, open, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Database, Json } from '../../src/lib/database.types.ts'
 import type { Backup, FamilyBackup, LegacyBackup } from '../../src/lib/backupSchema.ts'
 import { e2eEnvironment } from './environment.ts'
 
 const directory = join(process.cwd(), '.e2e-recovery')
-const snapshotFile = join(directory, 'snapshot.json')
+function snapshotFile(account: 'A' | 'B') {
+  return join(directory, account === 'A' ? 'snapshot.json' : 'snapshot-B.json')
+}
 const lockFile = join(directory, 'run.lock')
 const bucket = 'recipe-photos'
 type Saved = {
@@ -16,6 +18,7 @@ type Saved = {
   files: { path: string; base64: string; contentType: string }[]
 }
 export type Data = {
+  account: 'A' | 'B'
   client: SupabaseClient<Database>
   session: Session
   owner: string
@@ -31,7 +34,7 @@ export async function login(account: 'A' | 'B' = 'A'): Promise<Data> {
   })
   const { data, error } = await client.auth.signInWithPassword({ email, password })
   if (error || !data.session) throw new Error(`dev 테스트 계정 ${account} 로그인 실패`)
-  return { client, session: data.session, owner: data.user.id }
+  return { account, client, session: data.session, owner: data.user.id }
 }
 
 export async function lock() {
@@ -86,13 +89,20 @@ async function paths({ client, owner }: Data) {
 }
 
 /** 원본은 출력하지 않고 권한 600인 로컬 복구 파일에 남긴다. 세션은 기록하지 않는다. */
-export async function preserve(data: Data) {
+export async function recoveryPending(account: 'A' | 'B') {
   try {
-    await readFile(snapshotFile)
-    throw new Error('이전 복구 파일이 남아 있습니다. npm run test:e2e:recover를 먼저 실행하세요.')
+    await stat(snapshotFile(account))
+    return true
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    return false
   }
+}
+
+export async function preserve(data: Data) {
+  if (await recoveryPending(data.account))
+    throw new Error('이전 복구 파일이 남아 있습니다. npm run test:e2e:recover를 먼저 실행하세요.')
+  const filePath = snapshotFile(data.account)
   const saved: Saved = {
     owner: data.owner,
     project: e2eEnvironment().E2E_DEV_PROJECT_REF,
@@ -115,11 +125,12 @@ export async function preserve(data: Data) {
       base64: Buffer.from(await result.data.arrayBuffer()).toString('base64'),
     })
   }
-  await writeFile(snapshotFile, JSON.stringify(saved), { mode: 0o600, flag: 'wx' })
+  await writeFile(filePath, JSON.stringify(saved), { mode: 0o600, flag: 'wx' })
 }
 
 export async function restore(data: Data) {
-  const saved = JSON.parse(await readFile(snapshotFile, 'utf8')) as Saved
+  const filePath = snapshotFile(data.account)
+  const saved = JSON.parse(await readFile(filePath, 'utf8')) as Saved
   if (saved.owner !== data.owner || saved.project !== e2eEnvironment().E2E_DEV_PROJECT_REF)
     throw new Error('복구 파일의 테스트 계정·프로젝트가 현재 설정과 다릅니다.')
   const current = await paths(data)
@@ -131,7 +142,13 @@ export async function restore(data: Data) {
   }
   await replace(data, saved.backup)
   for (const file of saved.files) {
-    if (current.includes(file.path)) continue
+    if (current.includes(file.path)) {
+      const result = await data.client.storage.from(bucket).download(file.path)
+      if (result.error) throw new Error('테스트 사진 복구 확인 실패. 복구 파일을 보관합니다.')
+      if (Buffer.from(await result.data.arrayBuffer()).toString('base64') === file.base64) continue
+      const removed = await data.client.storage.from(bucket).remove([file.path])
+      if (removed.error) throw new Error('테스트 사진 교체 실패. 복구 파일을 보관합니다.')
+    }
     const result = await data.client.storage
       .from(bucket)
       .upload(file.path, Buffer.from(file.base64, 'base64'), {
@@ -148,5 +165,14 @@ export async function restore(data: Data) {
   const restored = await paths(data)
   if (restored.length !== original.size || restored.some((path) => !original.has(path)))
     throw new Error('E2E 사진 복구 검증 실패. 복구 파일을 보관합니다.')
-  await rm(snapshotFile)
+  // 경로뿐 아니라 파일 내용도 원본과 같은지 확인한다. 검증 실패 시 복구 파일을 남긴다.
+  for (const file of saved.files) {
+    const result = await data.client.storage.from(bucket).download(file.path)
+    if (
+      result.error ||
+      Buffer.from(await result.data.arrayBuffer()).toString('base64') !== file.base64
+    )
+      throw new Error('테스트 사진 내용 복구 검증 실패. 복구 파일을 보관합니다.')
+  }
+  await rm(filePath)
 }

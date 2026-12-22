@@ -1,6 +1,8 @@
+import { matchesInput, useRecoverableSave } from './useRecoverableSave'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createBodyMeasure,
+  BodySaveError,
   deleteBodyMeasure,
   fetchBodyMeasures,
   updateBodyMeasure,
@@ -23,21 +25,23 @@ export function useBodyMeasures() {
  */
 export function useSaveBodyMeasure() {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      id,
-      input,
-      updatedAt,
-    }: {
-      id?: string
-      input: BodyMeasureInput
-      updatedAt?: string
-    }) =>
+  const mutationFn = useRecoverableSave(
+    ({ id, input, updatedAt }: { id?: string; input: BodyMeasureInput; updatedAt?: string }) =>
       id
         ? updatedAt
           ? updateBodyMeasure(id, input, updatedAt)
           : updateBodyMeasure(id, input)
         : createBodyMeasure(input),
+    async ({ id, input }) => {
+      const record = (await fetchBodyMeasures()).find(
+        (record) => record.id === id || (!id && record.date === input.date),
+      )
+      return record && matchesInput(record, input) ? record : undefined
+    },
+    (error) => error instanceof BodySaveError && error.reason === 'network',
+  )
+  return useMutation({
+    mutationFn,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: BODY_MEASURES_QUERY_KEY }),
   })
 }

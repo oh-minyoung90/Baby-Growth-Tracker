@@ -1,9 +1,11 @@
+import { useSingleSubmit } from '@/lib/useSingleSubmit'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useController, useForm, useWatch } from 'react-hook-form'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ChoiceChips } from '@/components/ChoiceChips'
 import { DeleteRecordButton } from '@/components/DeleteRecordButton'
+import { RecordConflictError } from '@/lib/recordConflict'
 import { RecordConflictNotice } from '@/components/RecordConflictNotice'
 import { ErrorBanner } from '@/components/ErrorBanner'
 import { FieldError } from '@/components/form/Field'
@@ -101,6 +103,10 @@ export function MealForm({
     }
   }
   const onError = (error: unknown, action: 'save' | 'delete') => {
+    if (error instanceof RecordConflictError) {
+      setConflict(true)
+      return
+    }
     if (!(error instanceof MealSaveError) || error.reason === 'network') {
       setFailed(action)
       return
@@ -116,7 +122,8 @@ export function MealForm({
       setError('foods', { message: MEAL_MESSAGES[reason] })
     else setError('root', { message: MEAL_MESSAGES[reason] })
   }
-  const persist = async (values: MealFormOutput) => {
+  const once = useSingleSubmit()
+  const persist = once(async (values: MealFormOutput) => {
     if (conflict || busy || !warningsReady) return
     clearErrors('root')
     setFailed(null)
@@ -134,7 +141,7 @@ export function MealForm({
     } finally {
       onPendingChange(false)
     }
-  }
+  })
   const submit = handleSubmit(async (values) => {
     if (conflict || busy || !warningsReady) return
     if (cautionFoods.length > 0) setConfirmedValues(values)

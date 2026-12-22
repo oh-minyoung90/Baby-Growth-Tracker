@@ -47,8 +47,10 @@ export function MealRecipePicker({
     onChange([...selected, item])
     changeQuery('')
   }
+  const creating = useRef(false)
   const create = async () => {
-    if (!canCreate || disabled) return
+    if (!canCreate || disabled || creating.current) return
+    creating.current = true
     // 응답을 받지 못한 저장을 다시 시도할 때 같은 ID를 사용한다.
     const item = draft.current?.name === name ? draft.current : { id: crypto.randomUUID(), name }
     draft.current = item
@@ -59,6 +61,8 @@ export function MealRecipePicker({
       select(item)
     } catch {
       setCreateFailed(true)
+    } finally {
+      creating.current = false
     }
   }
   return (

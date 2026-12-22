@@ -1,3 +1,4 @@
+import { useSingleSubmit } from '@/lib/useSingleSubmit'
 import { useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Sprout } from 'lucide-react'
@@ -81,7 +82,8 @@ export function ChildForm({
   const [nickname, birthDate] = useWatch({ control, name: ['nickname', 'birthDate'] })
   const preview = agePreview(nickname, birthDate)
 
-  const submit = async (input: ChildInput) => {
+  const once = useSingleSubmit()
+  const submit = once(async (input: ChildInput) => {
     if (preparing || save.isPending) return
     setNetworkError(false)
     try {
@@ -99,7 +101,7 @@ export function ChildForm({
         setError('nickname', { message: '이름은 1~20자로 입력해 주세요' })
       else setNetworkError(true)
     }
-  }
+  })
 
   const onSubmit = handleSubmit((values) => {
     // 생년월일을 바꾸면 모든 기록의 생후 일수가 바뀌므로 한 번 더 확인한다 (FR-CHILD-03)

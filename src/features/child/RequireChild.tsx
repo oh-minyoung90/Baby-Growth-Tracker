@@ -11,7 +11,7 @@ import { useChild } from '@/lib/useChild'
 export function RequireChild() {
   const { data: child, isPending, isError, refetch } = useChild()
   if (isPending) return <FullScreenLoading />
-  if (isError) {
+  if (isError && child === undefined) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-100 flex-col justify-center px-6">
         <ErrorBanner message={NETWORK_ERROR_MESSAGES.load} onRetry={() => void refetch()} />

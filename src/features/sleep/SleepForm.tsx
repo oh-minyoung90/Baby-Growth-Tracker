@@ -1,3 +1,4 @@
+import { useSingleSubmit } from '@/lib/useSingleSubmit'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Moon, Plus, Sun, X } from 'lucide-react'
@@ -136,31 +137,34 @@ export function SleepForm({
     }
   }
 
-  const onSubmit = handleSubmit(async (input) => {
-    if (conflict) return
-    setFailed(null)
-    try {
-      if (originalHomeNap) {
-        const changes = homeSleepChanges(input, originalLog, originalHomeNap)
-        if (changes.length) await saveHome.mutateAsync(changes)
-      } else {
-        await save.mutateAsync({ id: initial?.id, input, updatedAt })
+  const once = useSingleSubmit()
+  const onSubmit = handleSubmit(
+    once(async (input) => {
+      if (conflict) return
+      setFailed(null)
+      try {
+        if (originalHomeNap) {
+          const changes = homeSleepChanges(input, originalLog, originalHomeNap)
+          if (changes.length) await saveHome.mutateAsync(changes)
+        } else {
+          await save.mutateAsync({ id: initial?.id, input, updatedAt })
+        }
+        notifySaved()
+        onDone()
+      } catch (error) {
+        if (error instanceof RecordConflictError) {
+          setConflict(true)
+          return
+        }
+        // 서버(DB) 검증에 걸리면 화면 검증과 같은 자리에 같은 문구로 알린다 (FR-COM-13)
+        const fieldError = serverFieldError(
+          error instanceof SleepSaveError ? error.reason : 'network',
+        )
+        if (fieldError) setError(fieldError.field, { message: fieldError.message })
+        else setFailed('save')
       }
-      notifySaved()
-      onDone()
-    } catch (error) {
-      if (error instanceof RecordConflictError) {
-        setConflict(true)
-        return
-      }
-      // 서버(DB) 검증에 걸리면 화면 검증과 같은 자리에 같은 문구로 알린다 (FR-COM-13)
-      const fieldError = serverFieldError(
-        error instanceof SleepSaveError ? error.reason : 'network',
-      )
-      if (fieldError) setError(fieldError.field, { message: fieldError.message })
-      else setFailed('save')
-    }
-  })
+    }),
+  )
 
   const onDelete = async () => {
     if (!initial) return

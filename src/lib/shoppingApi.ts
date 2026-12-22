@@ -53,6 +53,7 @@ export async function saveShoppingItem(
   input: ShoppingInput,
   id?: string,
   savedOnly = false,
+  createId?: string,
 ): Promise<ShoppingItem> {
   const row = {
     name: input.name,
@@ -63,7 +64,9 @@ export async function saveShoppingItem(
   }
   const request = id
     ? supabase.from('shopping_items').update(row).eq('id', id)
-    : supabase.from('shopping_items').insert({ ...row, status: savedOnly ? 'saved' : 'pending' })
+    : supabase
+        .from('shopping_items')
+        .insert({ ...row, id: createId, status: savedOnly ? 'saved' : 'pending' })
   const { data, error } = await request.select(COLUMNS).single()
   if (error) throw error
   return toItem(data)

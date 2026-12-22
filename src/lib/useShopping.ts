@@ -1,3 +1,7 @@
+import { RecordConflictError } from './recordConflict'
+import { useState } from 'react'
+import { randomId } from './randomId'
+import { matchesInput, useRecoverableSave } from './useRecoverableSave'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   deleteShoppingItem,
@@ -23,16 +27,21 @@ export function useShoppingItem(id?: string) {
 }
 export function useSaveShopping() {
   const client = useQueryClient()
+  const [createId] = useState(randomId)
+  const mutationFn = useRecoverableSave(
+    ({ input, id, savedOnly }: { input: ShoppingInput; id?: string; savedOnly?: boolean }) =>
+      saveShoppingItem(input, id, savedOnly, createId),
+    async ({ input, id }) => {
+      const item = await fetchShoppingItem(id ?? createId)
+      if (!item) return undefined
+      if (matchesInput(item, input)) return item
+      if (!id) throw new RecordConflictError()
+      return undefined
+    },
+    () => true,
+  )
   return useMutation({
-    mutationFn: ({
-      input,
-      id,
-      savedOnly,
-    }: {
-      input: ShoppingInput
-      id?: string
-      savedOnly?: boolean
-    }) => saveShoppingItem(input, id, savedOnly),
+    mutationFn,
     onSuccess: () => client.invalidateQueries({ queryKey: SHOPPING_QUERY_KEY }),
   })
 }

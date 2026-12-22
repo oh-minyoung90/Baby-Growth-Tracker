@@ -1,3 +1,6 @@
+import { RecordConflictError } from '@/lib/recordConflict'
+import { RecordConflictNotice } from '@/components/RecordConflictNotice'
+import { useSingleSubmit } from '@/lib/useSingleSubmit'
 import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { TriangleAlert } from 'lucide-react'
@@ -92,6 +95,7 @@ export function FoodForm({
   const remove = useDeleteFood()
   const release = useReleaseFoodCaution()
   const clearTag = useClearCautionTag()
+  const [conflict, setConflict] = useState(false)
   const [failed, setFailed] = useState<'save' | 'delete' | null>(null)
   const [dialog, setDialog] = useState<'release' | 'clearTag' | null>(null)
   const saving = save.isPending || saveCaution.isPending
@@ -144,6 +148,10 @@ export function FoodForm({
       onDone()
     } catch (error) {
       // 서버(DB) 검증에 걸리면 화면 검증과 같은 자리에 같은 문구로 알린다 (FR-COM-13)
+      if (error instanceof RecordConflictError) {
+        setConflict(true)
+        return
+      }
       const fieldError = fieldErrorOf(error)
       if (fieldError) setError(fieldError.field, { message: fieldError.message })
       else setFailed('save')
@@ -170,22 +178,26 @@ export function FoodForm({
     )
   }
 
-  const onSubmit = handleSubmit(async ({ caution, ...input }) => {
-    setFailed(null)
-    const same = findSameName(foods, input.name, initial?.id)
-    if (same && same === moveTarget) {
-      // 이름은 기존 음식 그대로 두고, 메모를 비워 두었으면 기존 메모를 남긴다
-      await saveFood(same.id, { ...input, name: same.name, memo: input.memo ?? same.memo })
-      return
-    }
-    if (same) {
-      // 아래 안내가 이미 보이므로 이름 칸으로 돌아가기만 한다. 서버도 같은 기준으로 거부한다
-      setFocus('name')
-      return
-    }
-    if (initial && caution) await saveCautionFood(initial, input, caution)
-    else await saveFood(initial?.id, input)
-  })
+  const once = useSingleSubmit()
+  const onSubmit = handleSubmit(
+    once(async ({ caution, ...input }) => {
+      if (conflict) return
+      setFailed(null)
+      const same = findSameName(foods, input.name, initial?.id)
+      if (same && same === moveTarget) {
+        // 이름은 기존 음식 그대로 두고, 메모를 비워 두었으면 기존 메모를 남긴다
+        await saveFood(same.id, { ...input, name: same.name, memo: input.memo ?? same.memo })
+        return
+      }
+      if (same && failed !== 'save') {
+        // 아래 안내가 이미 보이므로 이름 칸으로 돌아가기만 한다. 서버도 같은 기준으로 거부한다
+        setFocus('name')
+        return
+      }
+      if (initial && caution) await saveCautionFood(initial, input, caution)
+      else await saveFood(initial?.id, input)
+    }),
+  )
 
   const onDelete = async () => {
     if (!initial) return
@@ -220,6 +232,7 @@ export function FoodForm({
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       {/* 네트워크 오류: 입력값은 그대로 두고 다시 시도할 수 있게 한다 (기능요구사항서 3.4) */}
+      {conflict && <RecordConflictNotice />}
       {failed === 'save' && (
         <ErrorBanner onRetry={() => void onSubmit()} retrying={save.isPending} />
       )}
@@ -291,7 +304,7 @@ export function FoodForm({
         <Button type="button" variant="soft" size="lg" onClick={onDone}>
           취소
         </Button>
-        <Button type="submit" size="lg" disabled={saving}>
+        <Button type="submit" size="lg" disabled={conflict || saving}>
           {saving ? '저장하는 중…' : '저장'}
         </Button>
       </div>

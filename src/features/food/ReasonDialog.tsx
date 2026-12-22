@@ -1,3 +1,4 @@
+import { useSingleSubmit } from '@/lib/useSingleSubmit'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
@@ -68,18 +69,21 @@ function ReasonForm({
     defaultValues: { reason: '' },
   })
 
-  const onSubmit = handleSubmit(async ({ reason }) => {
-    setFailed(false)
-    try {
-      await onConfirm(reason)
-    } catch (error) {
-      const fieldError = serverCautionFieldError(
-        error instanceof CautionSaveError ? error.reason : 'network',
-      )
-      if (fieldError?.field === 'reason') setError('reason', { message: fieldError.message })
-      else setFailed(true)
-    }
-  })
+  const once = useSingleSubmit()
+  const onSubmit = handleSubmit(
+    once(async ({ reason }) => {
+      setFailed(false)
+      try {
+        await onConfirm(reason)
+      } catch (error) {
+        const fieldError = serverCautionFieldError(
+          error instanceof CautionSaveError ? error.reason : 'network',
+        )
+        if (fieldError?.field === 'reason') setError('reason', { message: fieldError.message })
+        else setFailed(true)
+      }
+    }),
+  )
 
   return (
     <form

@@ -1,6 +1,15 @@
 import { test as base, expect, type BrowserContext } from '@playwright/test'
 import { emptyBackup } from '../../src/test/backupFixture.ts'
-import { exported, lock, login, preserve, replace, restore, type Data } from './data.ts'
+import {
+  exported,
+  lock,
+  login,
+  preserve,
+  recoveryPending,
+  replace,
+  restore,
+  type Data,
+} from './data.ts'
 import { e2eEnvironment } from './environment.ts'
 
 export { expect, exported }
@@ -40,6 +49,8 @@ export const test = base.extend<{ data: Data }, { account: Data }>({
       let data: Data | undefined
       let preserved = false
       try {
+        if (await recoveryPending('B'))
+          throw new Error('이전 통합 테스트 복구 파일이 남아 있습니다.')
         data = await login()
         await preserve(data)
         preserved = true

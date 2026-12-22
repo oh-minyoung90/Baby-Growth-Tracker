@@ -7,8 +7,10 @@ export const queryClient = new QueryClient({
       // 30초 안에 같은 데이터를 다시 열면 캐시를 그대로 보여 준다
       staleTime: 30_000,
       // 실패하면 한 번만 다시 시도하고 오류 화면을 보여 준다 (기능요구사항서 3.4)
-      retry: 1,
+      retry: (failureCount) => navigator.onLine && failureCount < 1,
+      networkMode: 'always',
+      refetchOnReconnect: true,
     },
-    mutations: { retry: 0 },
+    mutations: { retry: 0, networkMode: 'always' },
   },
 })
