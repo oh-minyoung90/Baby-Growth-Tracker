@@ -44,7 +44,7 @@ export function RecipeDetailPage() {
           </header>
           <div className="grid min-w-0 gap-5 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-4">
-              <RecipePhoto id={data.photoId} name={data.name} />
+              <RecipePhoto id={data.photoId} name={data.name} metadata={data.photo} />
               <p className="text-sm text-muted-foreground">완성량 {data.servings ?? '미입력'}</p>
             </div>
             <div className="flex min-w-0 flex-col gap-5">

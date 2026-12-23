@@ -1,5 +1,6 @@
 import type { Tables } from './database.types'
 import { fetchAllRows } from './fetchAllRows'
+import { photoStoragePath, type RecipePhoto } from './photoTypes'
 import { supabase } from './supabase'
 
 export const RECIPES_QUERY_KEY = ['recipes'] as const
@@ -20,11 +21,13 @@ export interface RecipeInput {
 }
 export interface Recipe extends RecipeInput {
   id: string
+  photo?: RecipePhoto
 }
 
 const COLUMNS =
-  'id,name,servings,steps,note,photo_id,recipe_ingredients(food_id,name,amount,position,linked_food:foods!recipe_ingredients_food_fkey(name))'
+  'id,name,servings,steps,note,photo_id,photo:photos!recipes_photo_fkey(id,owner_id,storage_path),recipe_ingredients(food_id,name,amount,position,linked_food:foods!recipe_ingredients_food_fkey(name))'
 type Row = Pick<Tables<'recipes'>, 'id' | 'name' | 'servings' | 'steps' | 'note' | 'photo_id'> & {
+  photo: Pick<Tables<'photos'>, 'id' | 'owner_id' | 'storage_path'> | null
   recipe_ingredients: (Pick<
     Tables<'recipe_ingredients'>,
     'food_id' | 'name' | 'amount' | 'position'
@@ -33,6 +36,7 @@ type Row = Pick<Tables<'recipes'>, 'id' | 'name' | 'servings' | 'steps' | 'note'
 function toRecipe(row: Row): Recipe {
   if (!Array.isArray(row.steps) || row.steps.some((step) => typeof step !== 'string'))
     throw new Error('조리 순서를 읽지 못했어요')
+  const photo = row.photo
   return {
     id: row.id,
     name: row.name,
@@ -40,6 +44,11 @@ function toRecipe(row: Row): Recipe {
     steps: row.steps as string[],
     note: row.note,
     photoId: row.photo_id,
+    ...(photo &&
+    photo.id === row.photo_id &&
+    photo.storage_path === photoStoragePath(photo.owner_id, photo.id)
+      ? { photo: { id: photo.id, ownerId: photo.owner_id, storagePath: photo.storage_path } }
+      : {}),
     ingredients: [...row.recipe_ingredients]
       .sort((a, b) => a.position - b.position)
       .map((i) => ({

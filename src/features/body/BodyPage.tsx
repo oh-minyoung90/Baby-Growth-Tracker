@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Ruler } from 'lucide-react'
 import { AddRecordButton } from '@/components/AddRecordButton'
 import { EmptyState } from '@/components/EmptyState'
@@ -16,9 +16,9 @@ import { formatMeasureValue } from '@/lib/bodyFormat'
 import { useBodyMeasures } from '@/lib/useBodyMeasures'
 
 // 차트 라이브러리(Recharts)가 커서, 키·몸무게 화면을 열 때 따로 내려받는다 (첫 화면 로딩을 가볍게)
-const BodyCharts = lazy(() =>
-  import('./BodyChart').then((module) => ({ default: module.BodyCharts })),
-)
+const loadBodyCharts = () =>
+  import('./BodyChart').then((module) => ({ default: module.BodyCharts }))
+const BodyCharts = lazy(loadBodyCharts)
 
 /**
  * 성장 > 키·몸무게 (SCR-04): 기간 선택 + 키·몸무게 차트(T-17), 측정 목록과 입력 시트(T-16).
@@ -29,6 +29,10 @@ export function BodyPage() {
   const { data: child } = useChild()
   const measures = useBodyMeasures()
   const sheet = useSheetParam()
+  // 측정 데이터와 차트 모듈의 요청을 겹쳐 차트 첫 표시 대기를 줄인다.
+  useEffect(() => {
+    void loadBodyCharts().catch(() => {})
+  }, [])
 
   const editing =
     sheet.value && sheet.value !== 'new'
