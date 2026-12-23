@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CookingPot, TriangleAlert } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AddRecordButton } from '@/components/AddRecordButton'
@@ -11,9 +11,11 @@ import { Button } from '@/components/ui/button'
 import { useFoods } from '@/lib/useFoods'
 import { useRecipes } from '@/lib/useRecipes'
 import { RecipePhoto } from './RecipePhoto'
+import { createPhotoLoadQueue } from './photoLoadQueue'
 import { cautionIngredientNames, filterRecipes } from './recipeUtils'
 
 export function RecipesPage() {
+  const photoQueue = useMemo(() => createPhotoLoadQueue(), [])
   const recipes = useRecipes()
   const foods = useFoods()
   const navigate = useNavigate()
@@ -41,6 +43,7 @@ export function RecipesPage() {
   const [ingredientSearch, setIngredientSearch] = useState('')
   const [filterOpen, setFilterOpen] = useState(foodIds.length > 0)
   const filtered = filterRecipes(recipes.data ?? [], search, foodIds)
+  const firstPhotoIndex = filtered.findIndex((recipe) => recipe.photoId !== null)
   return (
     <div className="flex min-w-0 flex-col gap-4 pb-20 md:pb-0">
       <div className="flex flex-wrap items-center gap-3">
@@ -165,7 +168,7 @@ export function RecipesPage() {
         </p>
       ) : (
         <ul className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((recipe) => {
+          {filtered.map((recipe, index) => {
             const caution = cautionIngredientNames(recipe, foods.data ?? [])
             return (
               <li key={recipe.id} className="min-w-0">
@@ -173,7 +176,15 @@ export function RecipesPage() {
                   to={`/meals/recipes/${recipe.id}`}
                   className="flex h-full flex-col gap-3 rounded-card border bg-surface p-4 outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary"
                 >
-                  <RecipePhoto id={recipe.photoId} name={recipe.name} retryable={false} lazy />
+                  <RecipePhoto
+                    id={recipe.photoId}
+                    name={recipe.name}
+                    metadata={recipe.photo}
+                    retryable={false}
+                    lazy
+                    priority={index === firstPhotoIndex}
+                    queue={photoQueue}
+                  />
                   <h2 className="text-lg font-bold break-words">{recipe.name}</h2>
                   <p className="text-sm text-muted-foreground">
                     완성량 {recipe.servings ?? '미입력'}

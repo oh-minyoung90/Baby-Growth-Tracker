@@ -75,9 +75,14 @@ export async function fetchRecipePhoto(id: string): Promise<RecipePhoto | null> 
   if (error) throw new PhotoError('network')
   return data ? toPhoto(data) : null
 }
-export async function getRecipePhotoUrl(id: string): Promise<{ url: string; expiresAt: number }> {
-  const photo = await fetchRecipePhoto(id)
+export async function getRecipePhotoUrl(
+  id: string,
+  metadata?: RecipePhoto,
+): Promise<{ url: string; expiresAt: number }> {
+  const photo = metadata ?? (await fetchRecipePhoto(id))
   if (!photo) throw new PhotoError('notFound')
+  if (photo.id !== id || photo.storagePath !== photoStoragePath(photo.ownerId, photo.id))
+    throw new PhotoError('metadata')
   const { data, error } = await supabase.storage
     .from(RECIPE_PHOTO_BUCKET)
     .createSignedUrl(photo.storagePath, PHOTO_URL_SECONDS)

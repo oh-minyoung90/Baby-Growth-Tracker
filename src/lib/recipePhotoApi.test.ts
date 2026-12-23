@@ -124,6 +124,22 @@ describe('비공개 사진 API', () => {
     await expect(getRecipePhotoUrl('missing')).rejects.toMatchObject({ reason: 'notFound' })
     expect(mock.sign).toHaveBeenCalledTimes(1)
   })
+  it('레시피에서 받아 둔 사진 메타데이터로 다시 조회하지 않고 정확한 경로만 서명한다', async () => {
+    const metadata = { id, ownerId: uid, storagePath: row.storage_path }
+    await expect(getRecipePhotoUrl(id, metadata)).resolves.toMatchObject({
+      url: expect.any(String),
+    })
+    expect(mock.maybeSingle).not.toHaveBeenCalled()
+    expect(mock.sign).toHaveBeenCalledExactlyOnceWith(row.storage_path, 3600)
+    mock.sign.mockClear()
+    await expect(getRecipePhotoUrl('other-id', metadata)).rejects.toMatchObject({
+      reason: 'metadata',
+    })
+    await expect(
+      getRecipePhotoUrl(id, { ...metadata, storagePath: 'other/photo.jpg' }),
+    ).rejects.toMatchObject({ reason: 'metadata' })
+    expect(mock.sign).not.toHaveBeenCalled()
+  })
   it('파일 삭제 후 메타데이터를 지우고 파일 삭제 실패 시 행은 유지한다', async () => {
     await deleteRecipePhoto(id)
     expect(mock.remove).toHaveBeenCalledWith([row.storage_path])

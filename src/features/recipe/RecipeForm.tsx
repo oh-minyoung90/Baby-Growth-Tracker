@@ -193,7 +193,7 @@ export function RecipeForm({
           {file ? (
             <SelectedPhoto file={file} />
           ) : !removePhoto && initial?.photoId ? (
-            <RecipePhoto id={initial.photoId} name={initial.name} />
+            <RecipePhoto id={initial.photoId} name={initial.name} metadata={initial.photo} />
           ) : null}
           {(file || (!removePhoto && initial?.photoId)) && (
             <Button

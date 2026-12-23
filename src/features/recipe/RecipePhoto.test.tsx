@@ -1,8 +1,9 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { getRecipePhotoUrl } from '@/lib/recipePhotoApi'
 import { RecipePhoto } from './RecipePhoto'
+import { createPhotoLoadQueue } from './photoLoadQueue'
 
 vi.mock('@/lib/recipePhotoApi', () => ({ getRecipePhotoUrl: vi.fn() }))
 const observers: VisibilityObserver[] = []
@@ -76,11 +77,47 @@ it('상세 사진은 즉시 조회한다', async () => {
   expect(observers).toHaveLength(0)
 })
 
+it('첫 목록 사진은 표시 영역 진입 후 기존 메타데이터로 높은 우선순위를 부여한다', async () => {
+  const metadata = { id: 'first', ownerId: 'owner', storagePath: 'owner/first.jpg' }
+  render(
+    <QueryClientProvider client={client}>
+      <RecipePhoto id="first" name="첫 레시피" lazy priority metadata={metadata} />
+    </QueryClientProvider>,
+  )
+  expect(getRecipePhotoUrl).not.toHaveBeenCalled()
+  act(() => observers[0].show())
+  const image = await screen.findByRole('img', { name: '첫 레시피 사진' })
+  expect(image).toHaveAttribute('fetchpriority', 'high')
+  expect(image).not.toHaveAttribute('loading', 'lazy')
+  expect(getRecipePhotoUrl).toHaveBeenCalledExactlyOnceWith('first', metadata)
+})
+
+it('목록 이미지를 내려받는 동안 다음 사진은 대기하고 로드 또는 오류가 발생하면 시작한다', async () => {
+  const queue = createPhotoLoadQueue(1)
+  render(
+    <QueryClientProvider client={client}>
+      <RecipePhoto id="one" name="첫 레시피" lazy queue={queue} />
+      <RecipePhoto id="two" name="둘째 레시피" lazy queue={queue} />
+      <RecipePhoto id="three" name="셋째 레시피" lazy queue={queue} />
+    </QueryClientProvider>,
+  )
+  act(() => observers.slice().forEach((observer) => observer.show()))
+  const first = await screen.findByRole('img', { name: '첫 레시피 사진' })
+  expect(getRecipePhotoUrl).toHaveBeenCalledTimes(1)
+  fireEvent.load(first)
+  const second = await screen.findByRole('img', { name: '둘째 레시피 사진' })
+  expect(getRecipePhotoUrl).toHaveBeenCalledTimes(2)
+  fireEvent.error(second)
+  const third = await screen.findByRole('img', { name: '셋째 레시피 사진' })
+  expect(getRecipePhotoUrl).toHaveBeenCalledTimes(3)
+  fireEvent.load(third)
+})
+
 it('IntersectionObserver를 지원하지 않아도 사진을 조회한다', async () => {
   vi.stubGlobal('IntersectionObserver', undefined)
   render(
     <QueryClientProvider client={client}>
-      <RecipePhoto id="fallback" name="쌀죽" lazy />
+      <RecipePhoto id="fallback" name="쌀죽" lazy queue={createPhotoLoadQueue()} />
     </QueryClientProvider>,
   )
   await waitFor(() =>
